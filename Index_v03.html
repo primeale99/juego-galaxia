@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juego de Galaxia — Prototipo v0.3</title>
+<style>
+  :root{--bg:#1d1b1a;--panel:#2a2724;--card:#33291f;--paper:#a39f9a;--ink:#141210;--light:#f1ede6;--dim:#8c857c;--accent:#009688;--bad:#c0504d}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#000;font-family:"Courier New",ui-monospace,monospace;color:var(--light)}
+  #app{max-width:480px;height:100%;height:100dvh;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden}
+  .screen{display:none;flex:1;flex-direction:column;min-height:0}
+  .screen.on{display:flex}
+  button{font-family:inherit;cursor:pointer}
+  /* INTRO */
+  #intro{background:#fff;color:#111;align-items:center;justify-content:center;text-align:center;padding:32px;gap:24px}
+  #intro .big{font-size:28px;letter-spacing:6px}
+  #intro p{font-size:17px;line-height:1.6;max-width:340px}
+  #intro input{font-family:inherit;font-size:20px;padding:10px;border:0;border-bottom:2px solid #111;text-align:center;width:240px;outline:none;background:transparent}
+  .btnrow{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+  .btn{background:#111;color:#fff;border:0;padding:12px 26px;font-size:16px;letter-spacing:2px}
+  .btn.ghost{background:transparent;color:inherit;border:2px solid currentColor}
+  .fade{animation:fade .9s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  /* HUB */
+  #hub{overflow-y:auto;padding:22px 18px 40px;gap:18px}
+  #hub h1{font-size:20px;letter-spacing:3px}
+  #hub h2{font-size:14px;letter-spacing:3px;color:var(--dim);margin-bottom:8px}
+  .sub{color:var(--dim);font-size:13px}
+  .mision{display:flex;justify-content:space-between;align-items:center;background:var(--panel);padding:14px;margin-bottom:8px;border-left:4px solid var(--accent);width:100%;color:var(--light);border-top:0;border-right:0;border-bottom:0;text-align:left;font-size:15px}
+  .mision.lock{border-left-color:#444;color:#666;cursor:default}
+  .mision.done{border-left-color:#c9a227}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{background:var(--panel);padding:6px 10px;font-size:13px}
+  .frag{background:var(--panel);padding:10px;font-size:13px;line-height:1.5;margin-bottom:6px;font-style:italic}
+  .linkbtn{background:none;border:0;color:var(--dim);text-decoration:underline;font-size:12px;margin-top:10px}
+  /* JUEGO */
+  #juego{background:var(--paper)}
+  .top{background:var(--bg);padding:16px 10px 12px}
+  .stats{display:flex;justify-content:space-around}
+  .stat{display:flex;flex-direction:column;align-items:center;gap:4px;width:56px}
+  .ico{position:relative;width:44px;height:52px;background:#3a3631;overflow:hidden;border-radius:6px}
+  .ico .fill{position:absolute;left:0;right:0;bottom:0;background:#e9e4dc;transition:height .6s,background .3s}
+  .ico.sube{box-shadow:0 0 0 3px #7fd1c7}.ico.baja{box-shadow:0 0 0 3px #e07b6a}
+  .ico .fill.warn{background:#e07b6a}
+  .ico span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:24px;filter:grayscale(.2)}
+  .stat small{font-size:10px;color:var(--dim)}
+  .comods{display:flex;justify-content:center;gap:14px;margin-top:10px;min-height:22px}
+  .comods button{background:#3a3631;border:0;border-radius:50%;width:30px;height:30px;font-size:16px;position:relative}
+  .comods button i{position:absolute;right:-6px;bottom:-4px;font-size:9px;font-style:normal;background:var(--accent);color:#111;border-radius:6px;padding:0 3px}
+  .modal{position:absolute;inset:0;background:rgba(0,0,0,.75);z-index:9;display:flex;align-items:center;justify-content:center;padding:24px;animation:fade .3s}
+  .modal div{background:var(--light);color:#111;padding:24px;text-align:center;line-height:1.5;max-width:340px}
+  .modal .big{font-size:48px}
+  .modal strong{display:block;letter-spacing:3px;margin:6px 0}
+  .modal .btn{margin-top:16px}
+  .dot{height:10px;display:flex;align-items:center;justify-content:center}
+  .dot i{display:block;border-radius:50%;background:#e9e4dc}
+  .dot b{font-size:12px;font-weight:bold;line-height:1}
+  .destino{text-align:center;color:var(--dim);font-size:12px;margin-top:10px;letter-spacing:1px}
+  .prog{margin:12px auto 0;width:70%;height:18px;border:2px solid #6b645c;border-radius:12px;overflow:hidden;position:relative}
+  .prog div{height:100%;background:#6b645c;transition:width .5s}
+  .prog em{position:absolute;inset:0;font-size:10px;font-style:normal;display:flex;align-items:center;justify-content:center;color:var(--light)}
+  .texto{color:var(--ink);font-size:16px;line-height:1.5;text-align:center;padding:16px 18px 6px;min-height:96px;display:flex;align-items:center;justify-content:center}
+  .zona{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0;padding:8px 0;touch-action:none}
+  .carta{height:min(100%,300px);max-width:80%;aspect-ratio:1/1.05;background:var(--card);border-radius:16px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;user-select:none;cursor:grab;box-shadow:0 8px 20px rgba(0,0,0,.35);transition:transform .25s}
+  .carta.drag{transition:none}
+  .avatar{width:42%;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:clamp(36px,9dvh,64px)}
+  .eleccion{position:absolute;top:0;left:0;right:0;padding:14px;background:rgba(0,0,0,.6);color:#fff;font-size:16px;line-height:1.35;border-radius:16px 16px 0 0;opacity:0;transition:opacity .15s;min-height:60px}
+  .eleccion.der{text-align:right}
+  .nombre{color:var(--ink);text-align:center;font-size:17px;letter-spacing:2px;padding:8px}
+  .rol{color:#4b4640;font-size:12px;text-align:center;margin-top:-6px}
+  .opciones{display:flex;gap:8px;padding:10px 12px 6px}
+  .op{flex:1;background:var(--bg);color:var(--light);border:0;padding:12px 8px;font-size:13px;line-height:1.35;min-height:58px}
+  .op .fx{display:block;color:#7fd1c7;font-size:11px;margin-top:4px}
+  .hint{color:#4b4640;font-size:12px;text-align:center;padding:4px 0 8px}
+  .herr{display:flex;gap:8px;justify-content:center;padding:0 12px 8px;min-height:8px}
+  .herr button{background:none;border:1px solid #6b645c;color:#3a3631;padding:6px 10px;font-size:12px}
+  .herr button:disabled{opacity:.35;cursor:default}
+  .bottom{background:var(--bg);text-align:center;padding:12px}
+  .bottom .y{font-size:22px;letter-spacing:4px}
+  .bottom .m{font-size:13px;color:var(--dim);margin-top:2px}
+  .banda{position:absolute;left:0;right:0;top:40%;background:var(--accent);color:#111;text-align:center;padding:18px 10px;border-top:6px solid #1a1a1a;border-bottom:6px solid #1a1a1a;z-index:5;animation:fade .4s}
+  .banda strong{display:block;font-size:20px;letter-spacing:4px}
+  .toast{position:absolute;left:12px;right:12px;top:150px;background:rgba(20,18,16,.92);color:var(--light);padding:10px 12px;font-size:13px;text-align:center;z-index:6;animation:fade .3s}
+  .tip{background:#e9e4dc;color:#3a3631;font-size:12px;margin:0 14px;padding:8px 10px;border-left:3px solid var(--accent)}
+  /* APP */
+  #hub{padding:0;gap:0;overflow:hidden}
+  #vista{flex:1;overflow-y:auto;padding:22px 18px 30px;display:flex;flex-direction:column;gap:18px}
+  nav{display:flex;background:#141210;border-top:1px solid #333}
+  nav button{flex:1;background:none;border:0;color:var(--dim);padding:10px 2px 12px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
+  nav button span{font-size:20px}
+  nav button.on{color:var(--light)}
+  .sistema{position:relative;height:260px;background:radial-gradient(circle at 50% 50%,#2c2620 0,#151311 70%);border-radius:12px;overflow:hidden}
+  .orbita{position:absolute;left:50%;top:50%;border:1px dashed #4a443d;border-radius:50%;transform:translate(-50%,-50%)}
+  .astro{position:absolute;transform:translate(-50%,-50%);text-align:center;font-size:11px;color:var(--dim)}
+  .astro b{display:block;font-size:34px;line-height:1.1}
+  .vacio{color:var(--dim);font-size:13px;line-height:1.6;background:var(--panel);padding:14px}
+  /* FIN */
+  #fin{align-items:center;justify-content:center;text-align:center;padding:30px;gap:18px;overflow-y:auto}
+  #fin .titulo{font-size:24px;letter-spacing:4px}
+  #fin .premio{background:var(--panel);padding:16px;width:100%;text-align:left;font-size:14px;line-height:1.7}
+  #fin.bad{background:#2b1212}
+  #fin .btn{background:var(--light);color:#111}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="intro" class="screen"></div>
+  <div id="hub" class="screen"><div id="vista"></div><nav id="nav"></nav></div>
+  <div id="juego" class="screen">
+    <div class="top">
+      <div class="stats" id="stats"></div>
+      <div class="comods" id="comods"></div>
+      <div class="destino" id="destino"></div>
+    </div>
+    <div class="texto" id="texto"></div>
+    <div class="tip" id="tip" style="display:none"></div>
+    <div class="zona" id="zona">
+      <div class="carta" id="carta">
+        <div class="eleccion" id="eleccion"></div>
+        <div class="avatar" id="avatar"></div>
+      </div>
+    </div>
+    <div class="nombre" id="nombre"></div>
+    <div class="rol" id="rol"></div>
+    <div class="herr">
+      <button id="bAbandonar">Salir del viaje</button>
+    </div>
+    <div class="bottom"><div class="y" id="anio"></div><div class="m" id="mision"></div></div>
+  </div>
+  <div id="fin" class="screen"></div>
+</div>
+
+<script>
+/* ================== DATOS ================== */
+const STATS = [
+  {k:'com', n:'Combustible', e:'⛽'},
+  {k:'oxi', n:'Oxígeno', e:'🫁'},
+  {k:'cas', n:'Casco', e:'🛡️'},
+  {k:'mor', n:'Moral', e:'😊'},
+  {k:'pla', n:'Plata', e:'💰'},
+];
+const CORTO = {com:'Com', oxi:'Oxi', cas:'Cas', mor:'Mor', pla:'$'};
+
+const PJ = {
+  tomas:{n:'Tomás', r:'Médico', e:'🩺', c:'#4f8f91'},
+  bruno:{n:'Bruno', r:'Ingeniero', e:'🔧', c:'#9a6c35'},
+  lira:{n:'Lira', r:'Ingeniera química', e:'⚗️', c:'#7a52ad'},
+  ada:{n:'Ada', r:'Capitana de tripulación', e:'🎖️', c:'#a84e4e'},
+  kiro:{n:'Kiro', r:'Administrador', e:'💼', c:'#4e74a8'},
+  ivan:{n:'Iván', r:'Electricista', e:'⚡', c:'#a8953f'},
+  nico:{n:'Nico', r:'Piloto', e:'🧑‍✈️', c:'#4ea874'},
+  mara:{n:'Mara', r:'Navegante', e:'🧭', c:'#3f6e9a'},
+  rosa:{n:'Rosa', r:'Cocinera', e:'🍳', c:'#b97440'},
+  patrulla:{n:'Patrulla Estelar', r:'Externo', e:'🚓', c:'#4a5680'},
+  garra:{n:'Capitán Garra', r:'Pirata', e:'☠️', c:'#4d4d4d'},
+  yun:{n:'Yun', r:'Exploradora', e:'🔭', c:'#5f7f45'},
+  carguero:{n:'Carguero averiado', r:'Externo', e:'🚚', c:'#6e6255'},
+  zed:{n:'Zed', r:'Corredor', e:'🏁', c:'#7a3f6e'},
+  medica:{n:'Nave médica', r:'Externo', e:'🏥', c:'#3f7a6e'},
+  contra:{n:'Contrabandista', r:'Externo', e:'🕶️', c:'#3a3a3a'},
+  colonos:{n:'Flota de colonos', r:'Externo', e:'🛸', c:'#5a6e3f'},
+  sora:{n:'Sora', r:'Operadora de la estación solar', e:'🔆', c:'#c7932b'},
+};
+
+const FRAGMENTOS = {
+  1:'Recuerdas el cielo. Era rojo. Todos miraban hacia arriba sin decir nada.',
+  2:'La sonda muestra ciudades vacías cubiertas de ceniza. No hay fuego. Solo silencio.',
+  3:'Una voz en la radio repite tu nombre. Antes de cortarse dice: "No fue un accidente".',
+};
+
+/* fx: com oxi cas mor pla (números) · adv (avanza) · ret (retraso) · res {recurso:n}
+   frag n · flag 'x' · comodin 'x' · chance [[prob,{fx}],...] · nota 'texto' */
+const MISIONES = [
+ { id:0, nombre:'Regreso a la Tierra', semanas:26, dura:'6 meses', tutorial:true, carta:'Tierra (Muerta)',
+   intro:'Tutorial. La nave vuelve a la órbita de la Tierra para ver qué quedó y encender el Módulo Espacial 0.',
+   fijos:[
+    {pj:'tomas', t:'Tus signos vitales están bien. ¿Quieres ver la Tierra por la ventana?',
+     a:{l:'Mirar', fx:{mor:-1, frag:1}}, b:{l:'Todavía no', fx:{}},
+     tip:'Desliza la carta a un lado para elegir. Arriba están tus 5 barras.'},
+    {pj:'rosa', t:'¡Despertaste! Te guardé comida caliente. ¿Comes con todos o en tu camarote?',
+     a:{l:'Con la tripulación', fx:{mor:1, oxi:-1}}, b:{l:'En mi camarote', fx:{mor:-1}},
+     tip:'Cada barra la cuida alguien: Ada cuida la Moral. Si una barra llega a 0 o se llena por completo, pierdes.'},
+    {pj:'bruno', t:'El casco se dañó al escapar. ¿Lo reparo ahora o seguimos?',
+     a:{l:'Reparar ahora', fx:{cas:2, ret:1}}, b:{l:'Seguir', fx:{cas:-1}},
+     tip:'Reparar ahora es un retraso: el viaje dura más y gasta Oxígeno y Combustible.'},
+    {pj:'nico', t:'Puedo llevarnos por el camino corto, entre satélites rotos.',
+     a:{l:'Camino corto', fx:{adv:1, cas:-1}}, b:{l:'Camino largo', fx:{com:-1}},
+     tip:'Mientras sostienes la carta, unos puntos te muestran qué barras van a cambiar.'},
+    {pj:'lira', t:'Queda poco combustible para volver a la órbita.',
+     a:{l:'Usar la reserva', fx:{com:2, pla:-1}}, b:{l:'Ir despacio', fx:{ret:1}},
+     tip:'La plata también es una barra: sin plata hay bancarrota, y demasiada atrae piratas.'},
+    {pj:'mara', t:'Los mapas son de antes del desastre. ¿Los actualizo o confiamos en ellos?',
+     a:{l:'Actualizarlos', fx:{ret:1}}, b:{l:'Confiar en ellos', fx:{chance:[[0.5,{nota:'Los mapas viejos funcionaron.'}],[0.5,{cas:-1, nota:'Un satélite que no estaba en el mapa rozó la nave.'}]]}},
+     tip:'Algunas decisiones dependen de la suerte.'},
+    {pj:'kiro', t:'Hay restos de una estación. Podríamos vender lo que encontremos.',
+     a:{l:'Recogerlos', fx:{pla:1, res:{Metal:2}}}, b:{l:'Dejarlos, eran de alguien', fx:{mor:1}},
+     tip:'Algunos eventos dan recursos que llevas a tu Sistema Solar.'},
+    {pj:'ada', t:'La tripulación pregunta qué pasó en la Tierra. ¿Qué les digo?',
+     a:{l:'La verdad: no lo sabemos', fx:{mor:-1}}, b:{l:'Que todo saldrá bien', fx:{mor:2}},
+     tip:'Cuidado: una barra demasiado llena también es peligrosa.'},
+    {pj:'ivan', t:'Entre los restos de la estación había un escáner viejo. Si lo conecto, predice cómo afectará cada decisión… pero gasta energía de todos los sistemas.',
+     a:{l:'Conectarlo', fx:{com:-1, oxi:-1, cas:-1, comodin:'escaner'}}, b:{l:'Venderlo', fx:{pla:1}},
+     tip:'Si lo conectas, ganas tu primer comodín. Los comodines activos aparecen debajo de las barras.'},
+    {pj:'ivan', t:'Ya puedo encender el Módulo Espacial 0, pero necesito un poco de combustible.',
+     a:{l:'Encenderlo ahora', fx:{com:-1}}, b:{l:'Esperar a llegar', fx:{ret:1}}},
+    {pj:'tomas', t:'Tengo que hacerte un chequeo después de tanto tiempo dormido.',
+     a:{l:'Hacerlo ahora', fx:{oxi:-1, mor:1}}, b:{l:'Después', fx:{chance:[[0.3,{mor:-1, nota:'Te mareaste en el puente. La tripulación lo notó.'}]]}}},
+    {pj:'bruno', t:'La órbita de la Tierra está llena de basura espacial.',
+     a:{l:'Esquivarla', fx:{com:-1}}, b:{l:'Atravesarla', fx:{cas:-1, adv:1}}},
+    {pj:'ada', t:'Llegamos a la órbita. La tripulación quiere ver qué quedó de casa.',
+     a:{l:'Bajar una sonda', fx:{frag:2}}, b:{l:'Escanear desde la órbita', fx:{res:{'Datos estelares':1}}},
+     tip:'Llegar al destino te da su carta, y la carta va a tu Sistema Solar.'},
+   ]},
+ { id:1, nombre:'El Sol', semanas:104, dura:'2 años', carta:'El Sol', mezcla:0.8, control:[{en:0.35, n:'Asteroide Ícaro'},{en:0.7, n:'Cometa Encke'}],
+   intro:'Para empezar tu Sistema Solar necesitas energía: instala un colector solar en la órbita del Sol.',
+   fijos:[
+    {pj:'lira', t:'Cuanto más cerca del Sol, más rápido se calientan los motores.',
+     a:{l:'Ir rápido', fx:{adv:1, com:-2}}, b:{l:'Ir despacio', fx:{ret:1}}},
+    {pj:'tomas', t:'La radiación sube. Necesito oxígeno extra para la enfermería.',
+     a:{l:'Darle oxígeno', fx:{oxi:-2, mor:1}}, b:{l:'Arriesgarse', fx:{chance:[[0.3,{mor:-2}]]}}},
+    {pj:'mara', t:'Venus está en la ruta. Su gravedad nos puede impulsar.',
+     a:{l:'Usar su gravedad', fx:{adv:2, cas:-1}}, b:{l:'Estudiar Venus', fx:{ret:1, res:{'Datos estelares':1}, flag:'venus'}}},
+    {pj:'bruno', t:'El casco se está ablandando con el calor.',
+     a:{l:'Placas térmicas', fx:{pla:-2, cas:2}}, b:{l:'Aguantar', fx:{cas:-2}}},
+    {pj:'ivan', t:'Los paneles solares cargan de más. Puedo guardar esa energía.',
+     a:{l:'Guardarla', fx:{com:2, chance:[[0.2,{cas:-1, nota:'¡Cortocircuito!'}]]}}, b:{l:'Desconectarlos', fx:{}}},
+    {pj:'kiro', t:'Hay una vieja estación solar abandonada. Sus piezas valen mucho.',
+     a:{l:'Desarmarla', fx:{pla:3, mor:-1}}, b:{l:'Repararla', fx:{pla:-2, ret:1, flag:'sora'}}},
+    {pj:'ada', t:'Nadie duerme con tanta luz.',
+     a:{l:'Cerrar todo', fx:{mor:1, oxi:-1}}, b:{l:'Turnos dobles para avanzar', fx:{adv:1, mor:-2}}},
+    {pj:'rosa', t:'La comida se echa a perder con el calor.',
+     a:{l:'Enfriarla con hielo', fx:{oxi:-1, mor:1}}, b:{l:'Comer lo que hay', fx:{mor:-1}}},
+    {pj:'nico', t:'Mercurio está cerca. Puedo escondernos en su sombra.',
+     a:{l:'Esconderse', fx:{cas:1, ret:1, flag:'mercurio'}}, b:{l:'Seguir directo', fx:{adv:1, cas:-1}}},
+    {pj:'bruno', t:'¡Una eyección de masa coronal viene hacia nosotros!',
+     a:{l:'Refugiarse', fx:{ret:1, oxi:-1}}, b:{l:'Atravesarla', fx:{adv:1, cas:-3}}},
+    {pj:'tomas', t:'La radio capta voces. Dicen que vienen del Sol.',
+     a:{l:'Responder', fx:{frag:3, mor:-1}}, b:{l:'Apagar la radio', fx:{}}},
+   ],
+   final:{pj:'ada', t:'Llegamos. Hay que instalar el colector solar.',
+     a:{l:'Instalación segura', fx:{com:-2}}, b:{l:'Instalación rápida', fx:{cas:-2}}},
+   logros:[
+    {id:'venus', n:'El planeta de las nubes', premio:'Mapa de Venus', tipo:'carta'},
+    {id:'mercurio', n:'La sombra de Mercurio', premio:'Mapa de Mercurio', tipo:'carta'},
+    {id:'sora', n:'Energía heredada', premio:'Aliada Sora + tecnología Panel Solar', tipo:'aliado'},
+    {id:'casco6', n:'Sin quemaduras', premio:'Comodín Freno de Emergencia', tipo:'comodin', comodin:'freno'},
+   ]},
+];
+const PROXIMAS = ['Mercurio','Venus','Luna','Marte','Cinturón de asteroides','Júpiter','Saturno','Urano','Neptuno','Cinturón de Kuiper'];
+
+const BANCO = [
+ {pj:'nico', t:'Hay basura de una vieja batalla en la ruta. ¿La esquivo o la atravieso?', a:{l:'Esquivarla', fx:{ret:1}}, b:{l:'Atravesarla', fx:{adv:1, cas:-2}}},
+ {pj:'bruno', t:'¡Micrometeoritos! Si enciendo los escudos gastamos combustible; si no, el casco sufre.', a:{l:'Escudos', fx:{com:-2}}, b:{l:'Aguantar', fx:{cas:-2}}},
+ {pj:'tomas', t:'La radiación de esa estrella está subiendo. Deberíamos escondernos tras un planeta.', a:{l:'Esconderse', fx:{ret:1}}, b:{l:'Seguir', fx:{mor:-1, oxi:-1}}},
+ {pj:'lira', t:'Un pozo gravitacional nos frena. Puedo quemar motores para sacarnos.', a:{l:'Quemar motores', fx:{com:-3}}, b:{l:'Esperar', fx:{ret:2}}},
+ {pj:'tomas', t:'Hay hielo de un cometa roto. Podría convertirlo en oxígeno.', a:{l:'Recogerlo', fx:{oxi:2, cas:-1}}, b:{l:'Evitarlo', fx:{com:-1}}},
+ {pj:'nico', t:'Viene una onda de choque de una supernova lejana. ¡Podría surfearla!', a:{l:'Surfearla', fx:{adv:2, cas:-2}}, b:{l:'Refugiarse', fx:{ret:1, mor:-1}}},
+ {pj:'kiro', t:'Ese asteroide está lleno de metal. Vale buena plata si lo minamos.', a:{l:'Minarlo', fx:{pla:2, res:{Metal:2}, ret:1}}, b:{l:'Seguir', fx:{com:-1}}},
+ {pj:'bruno', t:'El polvo cósmico se pega al casco. Si salgo a limpiarlo, gastamos aire.', a:{l:'Limpiarlo', fx:{oxi:-1, cas:1}}, b:{l:'Dejarlo', fx:{cas:-1}}},
+ {pj:'ada', t:'Entramos a una zona sin estrellas. La tripulación tiene miedo a la oscuridad.', a:{l:'Encender todas las luces', fx:{com:-1, mor:1}}, b:{l:'Cruzar en silencio', fx:{adv:1, mor:-2}}},
+ {pj:'rosa', t:'¡Hoy es mi cumpleaños! ¿Me dejan hacer una fiesta?', a:{l:'Fiesta', fx:{mor:2, oxi:-1}}, b:{l:'Solo un brindis', fx:{mor:1}}},
+ {pj:'ada', t:'Alguien está robando raciones. ¿Investigo?', a:{l:'Investigar', fx:{ret:1, mor:1}}, b:{l:'Dejarlo pasar', fx:{mor:-2}}},
+ {pj:'ada', t:'La tripulación extraña su hogar. Una llamada les haría bien.', a:{l:'Llamar a casa', fx:{pla:-2, mor:2}}, b:{l:'Más trabajo', fx:{cas:1, mor:-1}}},
+ {pj:'kiro', t:'Un tripulante quiere renunciar. Un aumento lo convencería.', a:{l:'Darle el aumento', fx:{pla:-3}}, b:{l:'Dejarlo ir', fx:{oxi:1, mor:-1}}},
+ {pj:'ada', t:'Dos tripulantes se enamoraron. ¿Lo celebramos?', a:{l:'Celebrarlo', fx:{mor:2}}, b:{l:'Nada de distracciones', fx:{adv:1, mor:-2}}},
+ {pj:'tomas', t:'Desde el último salto todos tienen pesadillas. Podría ser el motor.', a:{l:'Revisar el motor', fx:{ret:1, mor:1}}, b:{l:'Darles calmantes', fx:{oxi:-1}}},
+ {pj:'lira', t:'Tengo una mezcla nueva para el combustible. Es arriesgada.', a:{l:'Probarla', fx:{chance:[[0.5,{adv:2, nota:'¡Funcionó!'}],[0.5,{cas:-2, nota:'Explotó un tanque.'}]]}}, b:{l:'No', fx:{mor:-1}}},
+ {pj:'rosa', t:'¿Puedo poner música mientras cocino? Todos trabajan mejor así.', a:{l:'Sí', fx:{mor:1}}, b:{l:'Silencio', fx:{cas:1, mor:-1}}},
+ {pj:'kiro', t:'Hay una gasolinera espacial. Cara, pero llenamos el tanque.', a:{l:'Comprar', fx:{pla:-3, com:3}}, b:{l:'Seguir', fx:{}}},
+ {pj:'bruno', t:'Un mercado de chatarra. Puedo comprar repuestos… o vender los nuestros.', a:{l:'Comprar', fx:{pla:-3, cas:2}}, b:{l:'Vender', fx:{pla:3, cas:-1}}},
+ {pj:'kiro', t:'Un minero vende Cristal casi regalado.', a:{l:'Comprar', fx:{pla:-2, res:{Cristal:2}}}, b:{l:'No', fx:{}}},
+ {pj:'rosa', t:'¡Una cantina estelar! ¿Invitamos a todos a comer?', a:{l:'Invitar', fx:{pla:-3, mor:3}}, b:{l:'Solo provisiones', fx:{pla:-1, oxi:1}}},
+ {pj:'bruno', t:'Un taller ofrece revisión completa de la nave.', a:{l:'Completa', fx:{pla:-4, cas:3, com:1}}, b:{l:'Solo lo urgente', fx:{pla:-2, cas:1}}},
+ {pj:'tomas', t:'Ese planeta oceánico tiene agua pura. Podría producir oxígeno.', a:{l:'Bajar', fx:{oxi:2, ret:1}}, b:{l:'Solo fotos', fx:{res:{'Datos estelares':1}}}},
+ {pj:'lira', t:'¡Un volcán en erupción! Su calor puede recargar el combustible.', a:{l:'Aprovecharlo', fx:{com:2, cas:-1}}, b:{l:'Alejarse', fx:{ret:1}}},
+ {pj:'mara', t:'Ese planeta helado tiene cuevas que nadie ha explorado.', a:{l:'Explorar', fx:{chance:[[0.5,{res:{Cristal:3}, nota:'¡Cuevas de cristal!'}],[0.5,{cas:-2, nota:'Un derrumbe golpeó la nave.'}]]}}, b:{l:'Hielo de la superficie', fx:{oxi:1}}},
+ {pj:'lira', t:'Un gigante gaseoso. Puedo cargar gas, pero sus tormentas golpean.', a:{l:'Cargar gas', fx:{com:3, cas:-1}}, b:{l:'Usar su gravedad', fx:{adv:1}}},
+ {pj:'kiro', t:'Ese planeta rocoso está lleno de metal. Mucha ganancia.', a:{l:'Minar', fx:{pla:2, res:{Metal:3}, ret:1}}, b:{l:'Seguir', fx:{adv:1}}},
+ {pj:'ada', t:'Un planeta con selvas. La tripulación necesita tocar tierra.', a:{l:'Descansar', fx:{mor:2, oxi:1, ret:1}}, b:{l:'Recoger semillas', fx:{res:{'Bioenergía':2}}}},
+ {pj:'nico', t:'Esas lunas forman un anillo. Puedo pasar entre ellas.', a:{l:'Pasar', fx:{adv:2, cas:-1}}, b:{l:'Rodear', fx:{com:-2}}},
+ {pj:'ada', t:'Una aurora cósmica. Todos quieren verla.', a:{l:'Detenerse', fx:{mor:3, ret:1}}, b:{l:'Seguir', fx:{mor:1}}},
+ {pj:'mara', t:'Ese púlsar late como un faro. Me sirve para orientarnos.', a:{l:'Orientarse', fx:{adv:1}}, b:{l:'Estudiarlo', fx:{res:{'Polvo estelar':1}, cas:-1}}},
+ {pj:'kiro', t:'Una lluvia de meteoros. Esos fragmentos valen plata.', a:{l:'Recogerlos', fx:{pla:2, cas:-1}}, b:{l:'Esquivarla', fx:{com:-1}}},
+ {pj:'bruno', t:'Cerca de esa estrella el tiempo va lento. Me daría tiempo de reparar.', a:{l:'Reparar', fx:{cas:2, ret:1}}, b:{l:'Salir de ahí', fx:{com:-2}}},
+ {pj:'tomas', t:'El sistema de oxígeno hace ruidos raros.', a:{l:'Desarmarlo', fx:{oxi:1, ret:1}}, b:{l:'Golpearlo', fx:{chance:[[0.5,{nota:'Funcionó. Nadie sabe por qué.'}],[0.5,{oxi:-2, nota:'Empeoró.'}]]}}},
+ {pj:'bruno', t:'Cortocircuito. Nos quedamos sin luces.', a:{l:'Reparar', fx:{ret:1}}, b:{l:'Trabajar a oscuras', fx:{mor:-2}}},
+ {pj:'lira', t:'Hay una fuga lenta de combustible.', a:{l:'Sellarla afuera', fx:{oxi:-1, cas:-1}}, b:{l:'Usarlo antes de perderlo', fx:{adv:1, com:-2}}},
+ {pj:'rosa', t:'Se rompió el baño. Esto es una emergencia.', a:{l:'Arreglarlo', fx:{ret:1}}, b:{l:'Aguantarse', fx:{mor:-2}}},
+ {pj:'tomas', t:'Los filtros de aire están sucios.', a:{l:'Cambiarlos', fx:{pla:-2, oxi:2}}, b:{l:'Limpiarlos a mano', fx:{oxi:1, mor:-1}}},
+ {pj:'bruno', t:'Falla la gravedad artificial.', a:{l:'Arreglarla', fx:{ret:1}}, b:{l:'Dejar que floten', fx:{mor:2, cas:-1}}},
+ {pj:'ivan', t:'Hubo un pico de energía. Puedo mandar la energía extra a un solo sistema.', a:{l:'Al oxígeno', fx:{oxi:2, com:-1}}, b:{l:'Al casco', fx:{cas:2, com:-1}}},
+ {pj:'ivan', t:'¡Apagón total! ¿Qué enciendo primero?', a:{l:'Soporte vital', fx:{oxi:1, cas:-1}}, b:{l:'Motores', fx:{adv:1, oxi:-1}}},
+ {pj:'ivan', t:'Encontré una batería vieja en la bodega. Daría energía extra.', a:{l:'Conectarla', fx:{com:2, chance:[[0.2,{cas:-2, nota:'¡Cortocircuito!'}]]}}, b:{l:'Venderla', fx:{pla:2}}},
+ {pj:'patrulla', t:'Nave, deténgase. Vamos a revisar su carga.', a:{l:'Dejarse revisar', fx:{ret:1}}, b:{l:'Huir', fx:{com:-2}}},
+ {pj:'garra', t:'Linda nave. Paga o la hacemos chatarra.', a:{l:'Pagar', fx:{pla:-3}}, b:{l:'Pelear', fx:{cas:-3, pla:2}}},
+ {pj:'yun', t:'¿Intercambiamos mapas, viajero?', a:{l:'Intercambiar', fx:{res:{'Datos estelares':1}, adv:1}}, b:{l:'No', fx:{}}},
+ {pj:'carguero', t:'¡Ayuda! ¿Nos remolcan hasta la estación?', a:{l:'Remolcarlo', fx:{com:-2, pla:3}}, b:{l:'Darle repuestos', fx:{cas:-1, mor:1}}},
+ {pj:'zed', t:'Carrera ilegal. ¿Te atreves?', a:{l:'Correr', fx:{chance:[[0.5,{pla:3, adv:2, nota:'¡Ganaste!'}],[0.5,{cas:-2, nota:'Chocaste en la última curva.'}]]}}, b:{l:'No', fx:{}}},
+ {pj:'medica', t:'¿Necesitan atención médica?', a:{l:'Aceptar', fx:{mor:2, oxi:1}}, b:{l:'Dejarla para otros', fx:{mor:1}}},
+ {pj:'contra', t:'Combustible barato. No preguntes de dónde salió.', a:{l:'Comprar', fx:{pla:-2, com:3, mor:-1}}, b:{l:'Denunciarlo', fx:{pla:2, ret:1}}},
+ {pj:'colonos', t:'¿Viajamos juntos? Es más seguro.', a:{l:'Sí', fx:{mor:2, ret:1}}, b:{l:'Adelantarlos', fx:{adv:1}}},
+ {pj:'nico', t:'Encontramos una cápsula de emergencia abandonada. Adentro hay un equipo de rescate.', a:{l:'Quedárnoslo', fx:{comodin:'salvavidas'}}, b:{l:'Venderlo', fx:{pla:3}}, cond:() => !save.comodines.salvavidas},
+ {pj:'tomas', t:'Puedo preparar un kit de reanimación para emergencias, pero usaría oxígeno de reserva.', a:{l:'Prepararlo', fx:{oxi:-2, comodin:'salvavidas'}}, b:{l:'Guardar el oxígeno', fx:{}}, cond:() => !save.comodines.salvavidas},
+ {pj:'lira', t:'Puedo fabricar una válvula que libere presión si algo se llena de más. Gastaría combustible.', a:{l:'Fabricarla', fx:{com:-2, comodin:'freno'}}, b:{l:'No hace falta', fx:{}}, cond:() => !save.comodines.freno},
+ {pj:'bruno', t:'Con piezas sueltas y algo de plata puedo armar un escáner de predicción.', a:{l:'Armarlo', fx:{pla:-2, cas:-1, comodin:'escaner'}}, b:{l:'No gastar', fx:{}}, cond:() => !save.comodines.escaner},
+];
+
+/* Eventos de barras al límite: los dice el encargado */
+const LIMITE = {
+ com:{pj:'lira', bajo:{t:'¡Nos estamos quedando sin combustible!', a:{l:'Apagar sistemas', fx:{com:1, mor:-2, oxi:-1}}, b:{l:'Pedir ayuda por radio', fx:{chance:[[0.4,{com:2, pla:-2, nota:'Alguien respondió… y cobró caro.'}],[0.6,{nota:'Nadie respondió.'}]]}}},
+                 alto:{t:'Los tanques están al límite.', a:{l:'Expulsar combustible', fx:{com:-2, pla:-1}}, b:{l:'Ignorarlo', fx:{chance:[[0.3,{com:-3, cas:-2, nota:'Una fuga dañó el casco.'}]]}}}},
+ oxi:{pj:'tomas', bajo:{t:'Cuesta respirar aquí.', a:{l:'Racionar el aire', fx:{oxi:1, mor:-2}}, b:{l:'Seguir igual', fx:{chance:[[0.5,{mor:-1, nota:'Alguien se desmayó.'}]]}}},
+                  alto:{t:'Todos están mareados de tanto oxígeno.', a:{l:'Ventilar', fx:{oxi:-2, com:-1}}, b:{l:'No hacer nada', fx:{mor:1}}}},
+ cas:{pj:'bruno', bajo:{t:'El casco cruje con cada movimiento.', a:{l:'Reparación de emergencia', fx:{cas:1, ret:2}}, b:{l:'Seguir con cuidado', fx:{chance:[[0.4,{cas:-1, nota:'Se abrió otra grieta.'}]]}}},
+                  alto:{t:'Tanto blindaje nos hace lentos.', a:{l:'Quitar placas', fx:{cas:-2, mor:-1}}, b:{l:'Seguir así', fx:{ret:1}}}},
+ mor:{pj:'ada', bajo:{t:'La gente habla de un motín.', a:{l:'Escucharlos', fx:{mor:1, ret:1}}, b:{l:'Imponer orden', fx:{chance:[[0.5,{mor:1, nota:'Funcionó… por ahora.'}],[0.5,{mor:-1, cas:-1, nota:'Alguien rompió algo en protesta.'}]]}}},
+                alto:{t:'Nadie se toma el trabajo en serio.', a:{l:'Hacer un simulacro', fx:{mor:-2}}, b:{l:'Dejarlos', fx:{cas:-1, mor:1}}}},
+ pla:{pj:'kiro', bajo:{t:'Estamos casi en bancarrota.', a:{l:'Vender algo de la nave', fx:{pla:2, cas:-2}}, b:{l:'Pedir un préstamo', fx:{chance:[[0.5,{pla:2, nota:'Te prestaron.'}],[0.5,{pla:-1, nota:'Era una estafa.'}]]}}},
+                 alto:{t:'Tenemos mucha plata. Los piratas ya lo saben.', a:{l:'Gastar en la tripulación', fx:{pla:-2, mor:1}}, b:{l:'Esconderla', fx:{chance:[[0.4,{pla:-3, cas:-1, nota:'Los piratas la encontraron igual.'}]]}}}},
+};
+
+const DERROTAS = {
+ com0:['Deriva eterna','Los motores se apagaron. La nave flota sin rumbo entre las estrellas.'],
+ com10:['Sobrecarga','Los tanques no aguantaron. Un destello, y luego nada.'],
+ oxi0:['Último aliento','El aire se acabó. Tomás fue el último en cerrar los ojos.'],
+ oxi10:['Euforia','Demasiado oxígeno. Todos rieron hasta que nadie pudo pilotar.'],
+ cas0:['Chatarra estelar','El casco se partió en dos. Otra nave más en el cementerio del espacio.'],
+ cas10:['Ancla','Tanto blindaje que la nave ya no pudo moverse.'],
+ mor0:['Motín','La tripulación tomó el control y te encerró en tu camarote.'],
+ mor10:['Fiesta eterna','Nadie volvió a trabajar. La nave sigue de fiesta, sin destino.'],
+ pla0:['Bancarrota','Sin plata no hay repuestos ni combustible. Vendiste la nave pieza por pieza.'],
+ pla10:['El botín','Demasiada riqueza. Los piratas te encontraron.'],
+};
+
+const COMODINES = {
+ escaner:{n:'Escáner del Futuro', e:'🔍', d:'Mientras lo tengas, verás si cada barra sube ▲ o baja ▼ antes de elegir. Solo lo pierdes si pierdes un viaje.', cargas:1, fijo:true},
+ salvavidas:{n:'Salvavidas', e:'🛟', d:'Si una barra llega a 0, la salva una vez y no pierdes el viaje. Se gasta al usarlo, o si pierdes un viaje.', cargas:1},
+ freno:{n:'Freno de Emergencia', e:'🧯', d:'Si una barra se llena por completo, la baja una vez y no pierdes el viaje. Se gasta al usarlo, o si pierdes un viaje.', cargas:1},
+};
+
+/* ================== GUARDADO ================== */
+const enAppsScript = typeof google !== 'undefined' && google.script && google.script.run;
+let save = null;
+function saveNuevo(){
+  return {nombre:'', recuerda:false, cartas:[], logros:[], aliados:[], comodines:{}, puntos:{}, recursos:{},
+          fragmentos:[], finales:[], misiones:[]};
+}
+function guardar(){
+  const json = JSON.stringify(save);
+  if (enAppsScript) { google.script.run.guardarPartida(json); return; }
+  try { localStorage.setItem('galaxia_partida', json); } catch(e) {}
+}
+function cargar(cb){
+  if (enAppsScript) {
+    google.script.run.withSuccessHandler(j => { save = j ? JSON.parse(j) : null; cb(); })
+      .withFailureHandler(() => { save = null; cb(); }).cargarPartida();
+    return;
+  }
+  try { const j = localStorage.getItem('galaxia_partida'); save = j ? JSON.parse(j) : null; } catch(e) { save = null; }
+  cb();
+}
+
+/* ================== PANTALLAS ================== */
+const $ = id => document.getElementById(id);
+function mostrar(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+function introPaso(html){ const el = $('intro'); el.innerHTML = '<div class="fade" style="display:flex;flex-direction:column;gap:24px;align-items:center">' + html + '</div>'; mostrar('intro'); }
+
+function intro(){
+  save = saveNuevo();
+  introPaso('<div class="big">Despierta.</div><div class="btnrow"><button class="btn" id="i1">…</button></div>');
+  $('i1').onclick = () => {
+    introPaso('<p>¿Me escuchas?<br>¿Cuál es tu nombre?</p><input id="iNom" maxlength="20" autocomplete="off"><div class="btnrow"><button class="btn" id="i2">Continuar</button></div>');
+    const inp = $('iNom'); inp.focus();
+    const seguir = () => {
+      const n = inp.value.trim(); if (!n) { inp.focus(); return; }
+      save.nombre = n;
+      introPaso('<p>Bien, ' + esc(n) + '.<br>¿Recuerdas todo?</p><div class="btnrow"><button class="btn" id="si">Sí</button><button class="btn ghost" id="no">No</button></div>');
+      $('si').onclick = () => { save.recuerda = true; lore(['Entonces no hay tiempo que perder, comandante ' + esc(n) + '.']); };
+      $('no').onclick = () => { save.recuerda = false; lore([
+        'Estuviste en criosueño mucho tiempo. Soy Tomás, el médico de la nave.',
+        'La Tierra sufrió un evento de extinción masiva. Ya no se puede vivir allí.',
+        'Esta nave fue una de las pocas que lograron escapar. Ella, su tripulación y el Módulo Espacial 0 es todo lo que queda.',
+        'Nuestra misión, comandante ' + esc(n) + ': devolverle la vida a la Tierra.'
+      ]); };
+    };
+    $('i2').onclick = seguir; inp.onkeydown = e => { if (e.key === 'Enter') seguir(); };
+  };
+}
+function lore(lineas, i = 0){
+  if (i >= lineas.length) { guardar(); hub(); return; }
+  introPaso('<p>' + lineas[i] + '</p><div class="btnrow"><button class="btn" id="lx">Continuar</button></div>');
+  $('lx').onclick = () => lore(lineas, i + 1);
+}
+
+let pestana = 'misiones';
+const PESTANAS = [['misiones','🚀','Misiones'],['sistema','🪐','Sistema'],['cartas','🃏','Cartas'],['memoria','🧠','Memoria']];
+function hub(p){
+  if (p) pestana = p;
+  $('nav').innerHTML = PESTANAS.map(([k, e, n]) => '<button class="' + (k === pestana ? 'on' : '') + '" data-p="' + k + '"><span>' + e + '</span>' + n + '</button>').join('');
+  $('nav').querySelectorAll('button').forEach(b => b.onclick = () => hub(b.dataset.p));
+  const v = $('vista'); let h = '';
+  if (pestana === 'misiones') {
+    h += '<div><h1>MISIONES</h1><div class="sub">Comandante ' + esc(save.nombre) + '</div></div><div>';
+    MISIONES.forEach(m => {
+      const hecha = save.misiones.includes(m.id), abierta = m.id === 0 || save.misiones.includes(m.id - 1);
+      h += '<button class="mision ' + (hecha ? 'done' : abierta ? '' : 'lock') + '" data-m="' + m.id + '"' + (abierta ? '' : ' disabled') + '><span>' + m.id + ' · ' + m.nombre + '<br><small class="sub">Viaje de ' + m.dura + (save.puntos && save.puntos[m.id] ? ' · continúas desde ' + m.control[save.puntos[m.id].control - 1].n : '') + '</small></span><span>' + (hecha ? '✓' : abierta ? '▶' : '🔒') + '</span></button>';
+    });
+    PROXIMAS.forEach((n, k) => { h += '<button class="mision lock" disabled><span>' + (k + 2) + ' · ' + n + '</span><span>🔒</span></button>'; });
+    h += '</div>';
+  }
+  if (pestana === 'sistema') {
+    const tiene = c => save.cartas.includes(c);
+    h += '<div><h1>SISTEMA SOLAR</h1><div class="sub">Cada carta que ganas en una misión se agrega aquí.</div></div>';
+    h += '<div class="sistema"><div class="orbita" style="width:150px;height:150px"></div>' +
+         (tiene('El Sol') ? '<div class="astro" style="left:50%;top:50%"><b>☀️</b>Sol</div>' : '<div class="astro" style="left:50%;top:50%;opacity:.35"><b>◌</b>Sin estrella</div>') +
+         (tiene('Tierra (Muerta)') ? '<div class="astro" style="left:calc(50% + 75px);top:50%"><b style="font-size:26px;filter:grayscale(1)">🌍</b>Tierra</div>' : '') +
+         '<div class="astro" style="left:calc(50% - 53px);top:calc(50% - 53px)"><b style="font-size:20px">🛰️</b>Módulo 0</div></div>';
+    if (tiene('Tierra (Muerta)')) h += '<div class="vacio"><b>Tierra · etapa: Muerta</b><br>Para terraformarla vas a necesitar Atmósfera, Agua, Temperatura, Suelo y Vida. La terraformación llega en la próxima versión.</div>';
+    const recs = Object.entries(save.recursos).filter(([, n]) => n > 0);
+    h += '<div><h2>RECURSOS</h2><div class="chips">' + (recs.length ? recs.map(([k, n]) => '<span class="chip">' + k + ' ×' + n + '</span>').join('') : '<span class="sub">Ninguno todavía.</span>') + '</div></div>';
+    const coms = Object.entries(save.comodines).filter(([, n]) => n > 0);
+    h += '<div><h2>COMODINES EN EL MÓDULO</h2>' + (coms.length ? coms.map(([k, n]) => '<div class="frag" style="font-style:normal"><b>' + COMODINES[k].n + ' ×' + n + '</b><br>' + COMODINES[k].d + '</div>').join('') : '<span class="sub">Ninguno.</span>') + '</div>';
+  }
+  if (pestana === 'cartas') {
+    h += '<div><h1>CARTAS</h1><div class="sub">' + save.cartas.length + ' conseguidas</div></div>';
+    h += '<div class="chips">' + (save.cartas.length ? save.cartas.map(c => '<span class="chip">🃏 ' + c + '</span>').join('') : '<span class="sub">Gana misiones y logros para conseguir cartas.</span>') + '</div>';
+    if (save.aliados.length) h += '<div><h2>ALIADOS</h2><div class="chips">' + save.aliados.map(a => '<span class="chip">' + a + '</span>').join('') + '</div></div>';
+  }
+  if (pestana === 'memoria') {
+    h += '<div><h1>MEMORIA</h1><div class="sub">Lo que recuerdas de la extinción</div></div>';
+    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
+    h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
+    h += '<div><span class="sub">Prototipo v0.3</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
+  }
+  v.innerHTML = h; v.scrollTop = 0;
+  v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
+  if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
+  mostrar('hub');
+}
+let borrarArmado = false;
+function confirmar(){
+  if (borrarArmado) { borrarArmado = false; return true; }
+  borrarArmado = true; $('borrar').textContent = 'Toca otra vez para confirmar';
+  setTimeout(() => { borrarArmado = false; const b = $('borrar'); if (b) b.textContent = 'Borrar partida y empezar de cero'; }, 3000);
+  return false;
+}
+
+/* ================== VIAJE ================== */
+let V = null; // estado del viaje
+function iniciar(m, desdeCero){
+  const cp = !desdeCero && save.puntos && save.puntos[m.id];
+  V = {m, s:{com:5, oxi:5, cas:5, mor:5, pla:5}, sem:0, prog:0, idx:0, usados:new Set(), flags:new Set(),
+       frags:[], recursos:{}, comodinesGanados:[], bandas:[], ev:null, esFinal:false, escaner:false, ultimoLimite:-9, n:0, control:0};
+  if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; save.comodines = {...(cp.comodines || {})}; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
+  previo = null;
+  mostrar('juego');
+  banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
+}
+function guardarControl(){
+  const c = V.m.control && V.m.control[V.control];
+  if (!c || V.prog < c.en * V.m.semanas) return null;
+  V.control++;
+  const snap = {s:V.s, sem:V.sem, prog:V.prog, idx:V.idx, usados:[...V.usados], flags:[...V.flags], frags:V.frags, recursos:V.recursos,
+                comodinesGanados:V.comodinesGanados, ultimoLimite:V.ultimoLimite, n:V.n, control:V.control, comodines:{...save.comodines}};
+  save.puntos[V.m.id] = JSON.parse(JSON.stringify(snap)); guardar();
+  return ['PUNTO DE CONTROL', c.n + ' · si pierdes, volverás aquí'];
+}
+
+function elegirEvento(){
+  const m = V.m;
+  if (m.tutorial) return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
+  // barras al límite
+  if (V.n - V.ultimoLimite > 6) {
+    for (const st of STATS) {
+      const v = V.s[st.k], L = LIMITE[st.k];
+      if ((v <= 2 || v >= 8) && Math.random() < 0.2) {
+        V.ultimoLimite = V.n;
+        const e = v <= 2 ? L.bajo : L.alto;
+        return {...e, pj:L.pj};
+      }
+    }
+  }
+  const quedanFijos = V.idx < m.fijos.length;
+  if (V.prog >= m.semanas && !quedanFijos) { V.esFinal = true; return m.final; }
+  if (quedanFijos && (V.prog >= m.semanas || Math.random() > m.mezcla)) return {...m.fijos[V.idx], _fijo:true};
+  const ok = i => !BANCO[i].cond || BANCO[i].cond();
+  const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
+  if (!libres.length) V.usados.clear();
+  const pool = libres.length ? libres : BANCO.map((e, i) => i).filter(ok);
+  const i = pool[Math.floor(Math.random() * pool.length)];
+  V.usados.add(i);
+  return BANCO[i];
+}
+
+function siguiente(){
+  V.ev = elegirEvento();
+  V.escaner = (save.comodines.escaner || 0) > 0;
+  if (!V.ev) { victoria(); return; }
+  pintar();
+}
+
+function pintar(){
+  const e = V.ev, p = PJ[e.pj];
+  $('texto').textContent = e.t;
+  $('avatar').textContent = p.e; $('avatar').style.background = p.c;
+  $('nombre').textContent = p.n; $('rol').textContent = p.r;
+  const tip = V.m.tutorial && e.tip;
+  $('tip').style.display = tip ? 'block' : 'none'; if (tip) $('tip').textContent = '💡 ' + e.tip;
+  pintarComodines();
+  $('bAbandonar').style.display = V.m.tutorial ? 'none' : '';
+  pintarStats(); pintarTiempo(); mostrarDots(null);
+  const c = $('carta'); c.style.transform = ''; $('eleccion').style.opacity = 0;
+}
+let previo = null;
+function pintarStats(){
+  $('stats').innerHTML = STATS.map(st => {
+    const v = Math.max(0, Math.min(10, V.s[st.k])), warn = v <= 2 || v >= 8;
+    const ant = previo ? previo[st.k] : v, cls = v > ant ? ' sube' : v < ant ? ' baja' : '';
+    return '<div class="stat"><div class="ico' + cls + '"><div class="fill' + (warn ? ' warn' : '') + '" style="height:' + (ant * 10) + '%" data-h="' + (v * 10) + '"></div><span>' + st.e + '</span></div><div class="dot" id="dot-' + st.k + '"></div><small>' + st.n + '</small></div>';
+  }).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('.ico .fill').forEach(f => f.style.height = f.dataset.h + '%')));
+  setTimeout(() => document.querySelectorAll('.ico.sube,.ico.baja').forEach(i => i.classList.remove('sube', 'baja')), 900);
+  previo = {...V.s};
+}
+function pintarComodines(){
+  const act = Object.keys(COMODINES).filter(k => (save.comodines[k] || 0) > 0);
+  $('comods').innerHTML = act.map(k => '<button data-c="' + k + '" title="' + COMODINES[k].n + '">' + COMODINES[k].e + (save.comodines[k] > 1 ? '<i>' + save.comodines[k] + '</i>' : '') + '</button>').join('');
+  $('comods').querySelectorAll('button').forEach(b => b.onclick = () => toast(COMODINES[b.dataset.c].e + ' ' + COMODINES[b.dataset.c].n + ': ' + COMODINES[b.dataset.c].d, 3500));
+}
+function pintarTiempo(){
+  const meses = Math.floor(V.sem / 52 * 12), anio = Math.floor(meses / 12) + 1, mes = meses % 12 + 1;
+  $('anio').textContent = 'AÑO ' + anio + ' · MES ' + mes;
+  $('mision').textContent = 'Misión ' + V.m.id + ': ' + V.m.nombre;
+  $('destino').textContent = 'Destino: ' + V.m.nombre + ' · viaje de ' + V.m.dura + ' aprox.';
+}
+
+/* Puntos tipo Lapse: qué barras cambian (sin decir cuánto) */
+function cambios(fx){
+  const out = {};
+  STATS.forEach(st => { if (fx[st.k]) out[st.k] = fx[st.k]; });
+  if (fx.ret) { out.oxi = (out.oxi || 0) - fx.ret; }
+  if (fx.chance) fx.chance.forEach(([, f]) => STATS.forEach(st => { if (f[st.k]) out[st.k] = out[st.k] || '?'; }));
+  return out;
+}
+function mostrarDots(fx){
+  STATS.forEach(st => { const d = $('dot-' + st.k); if (d) d.innerHTML = ''; });
+  if (!fx) return;
+  const c = cambios(fx);
+  Object.entries(c).forEach(([k, v]) => {
+    const d = $('dot-' + k); if (!d) return;
+    if (V.escaner) { d.innerHTML = '<b style="color:' + (v === '?' ? '#ccc' : v > 0 ? '#7fd1c7' : '#e07b6a') + '">' + (v === '?' ? '?' : v > 0 ? '▲' : '▼') + '</b>'; }
+    else { const sz = v === '?' ? 6 : Math.abs(v) >= 2 ? 10 : 6; d.innerHTML = '<i style="width:' + sz + 'px;height:' + sz + 'px"></i>'; }
+  });
+}
+function fxTexto(fx){
+  const p = [];
+  STATS.forEach(st => { if (fx[st.k]) p.push(CORTO[st.k] + ' ' + (fx[st.k] > 0 ? '+' : '−') + Math.abs(fx[st.k])); });
+  if (fx.adv) p.push('Avanza ' + fx.adv);
+  if (fx.ret) p.push('Retraso ' + fx.ret);
+  if (fx.res) Object.entries(fx.res).forEach(([k, n]) => p.push('+' + n + ' ' + k));
+  if (fx.comodin) p.push('Comodín');
+  if (fx.frag) p.push('Recuerdo');
+  if (fx.chance) p.push(fx.chance.map(([pr, f]) => Math.round(pr * 100) + '%: ' + (fxTexto(f) || 'nada')).join(' / '));
+  return p.join(' · ') || 'Sin cambios';
+}
+
+function elegir(lado){
+  const op = lado === 'a' ? V.ev.a : V.ev.b;
+  const notas = aplicar(op.fx);
+  const paso = V.m.tutorial ? 2 : 2; // 1 evento ≈ 2 semanas
+  V.sem += paso * (1 + (op.fx.ret || 0));
+  V.prog += paso * (1 + (op.fx.adv || 0) - (op.fx.ret || 0));
+  if (V.prog < 0) V.prog = 0;
+  V.n++;
+  if (V.ev._fijo) V.idx++;
+  const c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
+  if (notas.length) toast(notas.join(' · '), 2400);
+  setTimeout(() => {
+    if (revisarLimites()) return;
+    if (V.esFinal) { victoria(); return; }
+    const cpb = !V.m.tutorial && guardarControl(); if (cpb) V.bandas.push(cpb);
+    const b = V.bandas.shift();
+    if (b) { V.bandas = []; siguiente(); banda(b[0], b[1]); } else siguiente();
+    if (V.modal) { const k = V.modal; V.modal = null; modalComodin(k); }
+  }, 320);
+}
+
+function aplicar(fx, notas = []){
+  STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += fx[st.k]; });
+  if (fx.ret) { V.s.oxi -= fx.ret; }
+  if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
+  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.bandas.push(['¡NUEVO RECUERDO!', 'Fragmento de memoria ' + fx.frag]); }
+  if (fx.flag) V.flags.add(fx.flag);
+  if (fx.comodin) { const C = COMODINES[fx.comodin]; save.comodines[fx.comodin] = C.fijo ? 1 : (save.comodines[fx.comodin] || 0) + 1; V.modal = fx.comodin; guardar(); }
+  if (fx.nota) notas.push(fx.nota);
+  if (fx.chance) {
+    let r = Math.random(), acc = 0;
+    for (const [pr, f] of fx.chance) { acc += pr; if (r < acc) { aplicar(f, notas); break; } }
+  }
+  return notas;
+}
+
+function revisarLimites(){
+  for (const st of STATS) {
+    let v = V.s[st.k];
+    if (v > 0 && v < 10) continue;
+    const bajo = v <= 0;
+    if (V.m.tutorial) {
+      V.s[st.k] = bajo ? 3 : 7; pintarStats();
+      toast('Tomás: "Eso estuvo cerca. En un viaje real, ' + st.n.toLowerCase() + (bajo ? ' en 0' : ' al máximo') + ' es el fin. Esta vez lo arreglamos."', 3800);
+      continue;
+    }
+    const com = bajo ? 'salvavidas' : 'freno';
+    if ((save.comodines[com] || 0) > 0) {
+      save.comodines[com]--; V.s[st.k] = bajo ? 3 : 7; guardar();
+      toast(COMODINES[com].e + ' El ' + COMODINES[com].n + ' salvó tu ' + st.n + '.', 3000); pintarStats(); pintarComodines();
+      continue;
+    }
+    derrota(st.k + (bajo ? '0' : '10'));
+    return true;
+  }
+  V.s = Object.fromEntries(Object.entries(V.s).map(([k, v]) => [k, Math.max(0, Math.min(10, v))]));
+  return false;
+}
+
+/* ================== FINALES ================== */
+function cerrarViaje(){
+  V.frags.forEach(f => { if (!save.fragmentos.includes(f)) save.fragmentos.push(f); });
+  Object.entries(V.recursos).forEach(([k, n]) => save.recursos[k] = (save.recursos[k] || 0) + n);
+}
+function victoria(){
+  const m = V.m;
+  cerrarViaje();
+  const premios = [];
+  if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
+  else premios.push('🃏 Ya tenías la carta ' + m.carta);
+  if (V.s.cas >= 6) V.flags.add('casco6');
+  (m.logros || []).forEach(l => {
+    if (!V.flags.has(l.id)) { premios.push('<span style="color:#777">✗ Logro: ' + l.n + '</span>'); return; }
+    if (save.logros.includes(l.id)) { premios.push('✓ Logro ya conseguido: ' + l.n); return; }
+    save.logros.push(l.id);
+    if (l.tipo === 'carta') save.cartas.push(l.premio);
+    if (l.tipo === 'aliado') { save.aliados.push('Sora'); save.cartas.push('Tecnología: Panel Solar'); }
+    if (l.tipo === 'comodin') save.comodines[l.comodin] = (save.comodines[l.comodin] || 0) + 1;
+    premios.push('🏆 Logro: ' + l.n + ' → ' + l.premio);
+  });
+  V.frags.forEach(f => premios.push('🧠 Fragmento de memoria ' + f));
+  Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
+  if (save.puntos) delete save.puntos[m.id];
+  if (!save.misiones.includes(m.id)) save.misiones.push(m.id);
+  guardar();
+  const extra = m.id === 0 ? '<p class="sub">La Tierra se agregó a tu Sistema Solar. Se abrió la Misión 1: El Sol.</p>' : m.id === 1 ? '<p class="sub">El Sol se agregó a tu Sistema Solar.</p>' : '';
+  fin(false, 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
+}
+function derrota(clave){
+  const [titulo, texto] = DERROTAS[clave];
+  cerrarViaje();
+  const perdidos = Object.keys(save.comodines).filter(k => save.comodines[k] > 0);
+  save.comodines = {};
+  if (!save.finales.includes(titulo)) save.finales.push(titulo);
+  guardar();
+  const cp = save.puntos && save.puntos[V.m.id];
+  fin(true, titulo.toUpperCase(), texto, ['No conseguiste la carta ni los logros de este viaje.', perdidos.length ? 'Perdiste tus comodines: ' + perdidos.map(k => COMODINES[k].e + ' ' + COMODINES[k].n).join(', ') + '.' : 'No tenías comodines.', 'Los recuerdos y recursos encontrados sí se guardan.'], '<p class="sub">Duraste ' + tiempoTxt() + '.</p>' + (cp ? '<button class="btn" id="reintentar">Volver a ' + V.m.control[cp.control - 1].n + '</button>' : ''));
+  if (cp) { const m = V.m; $('reintentar').onclick = () => iniciar(m); }
+}
+function tiempoTxt(){ const t = Math.floor(V.sem / 52 * 12), a = Math.floor(t / 12), m = t % 12; return (a ? a + (a === 1 ? ' año' : ' años') : '') + (a && m ? ' y ' : '') + (m ? m + ' meses' : ''); }
+function fin(mala, titulo, sub, items, extra){
+  const el = $('fin'); el.classList.toggle('bad', mala);
+  el.innerHTML = '<div class="titulo fade">' + titulo + '</div><div class="sub">' + sub + '</div><div class="premio">' + items.join('<br>') + '</div>' + extra + '<button class="btn" id="volver">Volver al puente</button>';
+  $('volver').onclick = () => hub('misiones');
+  mostrar('fin');
+}
+
+/* ================== UI ================== */
+function modalComodin(k){
+  const c = COMODINES[k], m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div><div class="big">' + c.e + '</div><strong>ACTIVASTE UN COMODÍN</strong><b>' + c.n + '</b><p>' + c.d + '</p><button class="btn">Entendido</button></div>';
+  m.querySelector('button').onclick = () => { m.remove(); pintarComodines(); };
+  $('app').appendChild(m);
+}
+function banda(t, s, cb){
+  const b = document.createElement('div'); b.className = 'banda';
+  b.innerHTML = '<strong>' + t + '</strong>' + s;
+  $('juego').appendChild(b);
+  setTimeout(() => { b.remove(); cb && cb(); }, 1500);
+}
+let toastT = null;
+function toast(msg, ms = 2200){
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('juego').appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), ms);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* Teclado: flechas izquierda y derecha */
+document.addEventListener('keydown', e => {
+  if (!V || !V.ev || !$('juego').classList.contains('on')) return;
+  if (e.key === 'ArrowLeft') elegir('a'); if (e.key === 'ArrowRight') elegir('b');
+});
+let abandonarArmado = false;
+$('bAbandonar').onclick = () => {
+  if (!V) return;
+  if (!abandonarArmado) { abandonarArmado = true; $('bAbandonar').textContent = '¿Seguro? Toca otra vez'; toast('Si sales, cuenta como viaje perdido: no consigues la carta y pierdes tus comodines.', 3000);
+    setTimeout(() => { abandonarArmado = false; $('bAbandonar').textContent = 'Salir del viaje'; }, 3000); return; }
+  abandonarArmado = false; $('bAbandonar').textContent = 'Salir del viaje'; cerrarViaje(); save.comodines = {}; guardar(); hub();
+};
+
+function inclinar(dir, dx){
+  const c = $('carta'), el = $('eleccion');
+  c.style.transform = dir ? 'translateX(' + (dir * dx) + 'px) rotate(' + (dir * dx / 18) + 'deg)' : '';
+  if (!dir || !V || !V.ev) { el.style.opacity = 0; return; }
+  el.textContent = dir < 0 ? V.ev.a.l : V.ev.b.l;
+  el.className = 'eleccion' + (dir > 0 ? ' der' : '');
+  el.style.opacity = Math.min(1, dx / 50);
+}
+/* Deslizar la carta como en Lapse */
+(function(){
+  const c = $('carta'); let x0 = null, dx = 0;
+  c.addEventListener('pointerdown', e => { if (!V || !V.ev) return; x0 = e.clientX; dx = 0; c.classList.add('drag'); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    const dir = Math.sign(dx); inclinar(dir, Math.abs(dx));
+    mostrarDots(dir < 0 ? V.ev.a.fx : dir > 0 ? V.ev.b.fx : null);
+  });
+  const soltar = () => {
+    if (x0 === null) return; c.classList.remove('drag'); x0 = null;
+    if (Math.abs(dx) > 90) elegir(dx < 0 ? 'a' : 'b'); else { inclinar(0, 0); mostrarDots(null); }
+  };
+  c.addEventListener('pointerup', soltar); c.addEventListener('pointercancel', soltar);
+})();
+
+/* ================== INICIO ================== */
+cargar(() => { if (save && save.nombre) { save.puntos = save.puntos || {}; delete save.comodines.descartar; hub(); } else intro(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,573 @@
+/* ================== GUARDADO ================== */
+const enAppsScript = typeof google !== 'undefined' && google.script && google.script.run;
+/* Versión web (GitHub/Netlify): el Versus en línea usa el mismo Apps Script como servidor, por internet.
+   La dirección se pone en window.GALAXIA_API (en index.html). La partida se guarda en el celular. */
+const API_URL = (typeof window !== 'undefined' && window.GALAXIA_API) || '';
+const enLinea = !!(enAppsScript || API_URL);
+function srv(){
+  if (enAppsScript) return google.script.run;
+  let ok = () => {}, bad = () => {};
+  const r = new Proxy({}, {get(_, fn){
+    if (fn === 'withSuccessHandler') return f => { ok = f; return r; };
+    if (fn === 'withFailureHandler') return f => { bad = f; return r; };
+    return (...args) => fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({fn, args})})
+      .then(x => x.json()).then(d => d.error ? bad(new Error(d.error)) : ok(d.r)).catch(e => bad(e));
+  }});
+  return r;
+}
+let save = null;
+function saveNuevo(){
+  return {nombre:'', recuerda:false, cartas:[], logros:[], aliados:[], comodines:{}, puntos:{}, paquetes:[], pistas:[], faccion:null, viajes:0, recursos:{},
+          fragmentos:[], finales:[], misiones:[]};
+}
+function guardar(){
+  const json = JSON.stringify(save);
+  if (enAppsScript) { google.script.run.guardarPartida(json); return; }
+  try { localStorage.setItem('galaxia_partida', json); } catch(e) {}
+}
+function cargar(cb){
+  if (enAppsScript) {
+    google.script.run.withSuccessHandler(j => { save = j ? JSON.parse(j) : null; cb(); })
+      .withFailureHandler(() => { save = null; cb(); }).cargarPartida();
+    return;
+  }
+  try { const j = localStorage.getItem('galaxia_partida'); save = j ? JSON.parse(j) : null; } catch(e) { save = null; }
+  cb();
+}
+
+/* ================== PANTALLAS ================== */
+const $ = id => document.getElementById(id);
+function mostrar(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); }
+
+function introPaso(html){ const el = $('intro'); el.innerHTML = '<div class="fade" style="display:flex;flex-direction:column;gap:24px;align-items:center">' + html + '</div>'; mostrar('intro'); }
+
+function intro(){
+  save = saveNuevo();
+  introPaso('<div class="big">Despierta.</div><div class="btnrow"><button class="btn" id="i1">…</button></div>');
+  $('i1').onclick = () => {
+    introPaso('<p>¿Me escuchas?<br>¿Cuál es tu nombre?</p><input id="iNom" maxlength="20" autocomplete="off"><div class="btnrow"><button class="btn" id="i2">Continuar</button></div>');
+    const inp = $('iNom'); inp.focus();
+    const seguir = () => {
+      const n = inp.value.trim(); if (!n) { inp.focus(); return; }
+      save.nombre = n;
+      introPaso('<p>Bien, ' + esc(n) + '.<br>¿Recuerdas todo?</p><div class="btnrow"><button class="btn" id="si">Sí</button><button class="btn ghost" id="no">No</button></div>');
+      $('si').onclick = () => { save.recuerda = true; lore(['Entonces no hay tiempo que perder, comandante ' + esc(n) + '.']); };
+      $('no').onclick = () => { save.recuerda = false; lore([
+        'Estuviste en criosueño mucho tiempo. Soy Tomás, el médico de la nave.',
+        'La Tierra sufrió un evento de extinción masiva. Ya no se puede vivir allí.',
+        'Esta nave fue una de las pocas que lograron escapar. Ella, su tripulación y el Módulo Espacial 0 es todo lo que queda.',
+        'Nuestra misión, comandante ' + esc(n) + ': devolverle la vida a la Tierra.'
+      ]); };
+    };
+    $('i2').onclick = seguir; inp.onkeydown = e => { if (e.key === 'Enter') seguir(); };
+  };
+}
+function lore(lineas, i = 0){
+  if (i >= lineas.length) { guardar(); hub(); return; }
+  introPaso('<p>' + lineas[i] + '</p><div class="btnrow"><button class="btn" id="lx">Continuar</button></div>');
+  $('lx').onclick = () => lore(lineas, i + 1);
+}
+
+let pestana = 'misiones';
+const PESTANAS = [['misiones','🚀','Misiones'],['sistema','🪐','Sistema'],['versus','⚔️','Versus'],['cartas','🃏','Cartas'],['memoria','🧠','Memoria']];
+function eventosCartas(v){
+  v.querySelectorAll('[data-mejora]').forEach(b => b.onclick = () => {
+    const n = b.dataset.mejora, costo = costoMejora(n); if (!costo || !alcanza(costo)) return;
+    pagar(costo); save.niveles = save.niveles || {}; save.niveles[n] = nivel(n) + 1; guardar(); hub('cartas');
+    modalTexto('⭐', 'CARTA MEJORADA', n + ' ahora es nivel ' + nivel(n) + '. ' + cartaTextoNivel(n, nivel(n)));
+  });
+}
+function hub(p){
+  if (p) pestana = p;
+  $('nav').innerHTML = PESTANAS.map(([k, e, n]) => '<button class="' + (k === pestana || (k === 'versus' && pestana === 'mazo') ? 'on' : '') + '" data-p="' + k + '"><span>' + ico('tab_' + k, e) + '</span>' + n + '</button>').join('');
+  $('nav').querySelectorAll('button').forEach(b => b.onclick = () => hub(b.dataset.p));
+  const v = $('vista'); let h = '';
+  if (pestana === 'misiones') {
+    if (IMG.portada) h += '<div class="portada"><img src="' + IMG.portada + '" alt=""></div>';
+    h += '<div><h1>MISIONES</h1><div class="sub">Comandante ' + esc(save.nombre) + '</div></div><div>';
+    MISIONES.forEach(m => {
+      const hecha = save.misiones.includes(m.id), abierta = m.id === 0 || save.misiones.includes(m.id - 1);
+      h += '<button class="mision ' + (hecha ? 'done' : abierta ? '' : 'lock') + '" data-m="' + m.id + '"' + (abierta ? '' : ' disabled') + '><span>' + m.id + ' · ' + m.nombre + '<br><small class="sub">Viaje de ' + m.dura + (save.puntos && save.puntos[m.id] ? ' · continúas desde ' + m.control[save.puntos[m.id].control - 1].n : '') + '</small></span><span>' + (hecha ? '✓' : abierta ? '▶' : '🔒') + '</span></button>';
+    });
+    h += '</div>';
+  }
+  if (pestana === 'sistema') h += vistaSistema();
+  if (pestana === 'versus') h += vistaVersus();
+  if (pestana === 'mazo') h += vistaMazo();
+  if (pestana === 'cartas') {
+    h += '<div><h1>CARTAS</h1><div class="sub">' + save.cartas.length + ' conseguidas. Mejóralas con recursos del Sistema Solar: más fuertes en el Versus y más producción en cada órbita.</div></div>';
+    const lista = save.cartas.filter(n => CARTAS[n]);
+    h += '<div class="cgrid">' + (lista.length ? lista.map(n => {
+      const lv = nivel(n), costo = costoMejora(n), ok = costo && alcanza(costo);
+      return '<div class="ccarta"><div class="cart">' + arteCarta(n) + '</div><b>' + n + '</b><span class="cniv">' + estrellasNivel(lv) + '</span><small>' + cartaTextoNivel(n, lv) + '</small>' +
+        (costo ? '<button class="cmej" data-mejora="' + n + '"' + (ok ? '' : ' disabled') + '>Mejorar a nivel ' + (lv + 1) + '<br><span>' + costoTxt(costo) + '</span></button>' : '<span class="cmax">Nivel máximo</span>') + '</div>';
+    }).join('') : '<span class="sub">Gana misiones y logros para conseguir cartas.</span>') + '</div>';
+    const otras = save.cartas.filter(n => !CARTAS[n]);
+    if (otras.length) h += '<div><h2>OTRAS</h2><div class="chips">' + otras.map(n => '<span class="chip">' + n + '</span>').join('') + '</div></div>';
+    const paqs = save.paquetes || [];
+    h += '<div><h2>PAQUETES DE EXPANSIÓN · ' + paqs.length + '/' + Object.keys(PAQUETES).length + '</h2>' + (paqs.length ? paqs.map(p => '<div class="frag" style="font-style:normal"><b>' + PAQUETES[p].n + '</b><br>' + PAQUETES[p].d + '</div>').join('') : '<span class="sub">Algunas decisiones desbloquean cartas nuevas.</span>') + '</div>';
+    if (save.faccion) h += '<div><h2>BANDO</h2><span class="chip">' + (save.faccion === 'aurora' ? '🛰️ Aliado de la nave Aurora' : '🐦‍⬛ Miembro de Los Cuervos') + '</span></div>';
+    if (save.aliados.length) h += '<div><h2>ALIADOS</h2><div class="chips">' + save.aliados.map(a => '<span class="chip">' + a + '</span>').join('') + '</div></div>';
+  }
+  if (pestana === 'memoria') {
+    if (IMG.nave) h += '<div class="portada" style="aspect-ratio:2/1"><img src="' + IMG.nave + '" alt=""></div>';
+    h += '<div><h1>MEMORIA</h1><div class="sub">Lo que recuerdas de la extinción</div></div>';
+    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
+    h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
+    h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
+  }
+  v.innerHTML = h; v.scrollTop = 0;
+  if (pestana === 'sistema') eventosSistema(v);
+  if (pestana === 'versus') eventosVersus(v);
+  if (pestana === 'mazo') eventosMazo(v);
+  if (pestana === 'cartas') eventosCartas(v);
+  v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
+  if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
+  mostrar('hub');
+}
+let borrarArmado = false;
+function confirmar(){
+  if (borrarArmado) { borrarArmado = false; return true; }
+  borrarArmado = true; $('borrar').textContent = 'Toca otra vez para confirmar';
+  setTimeout(() => { borrarArmado = false; const b = $('borrar'); if (b) b.textContent = 'Borrar partida y empezar de cero'; }, 3000);
+  return false;
+}
+
+/* ================== VIAJE ================== */
+let V = null; // estado del viaje
+function iniciar(m, desdeCero){
+  const cp = !desdeCero && save.puntos && save.puntos[m.id];
+  V = {m, s:{com:10, oxi:10, cas:10, mor:10, pla:10}, sem:0, prog:0, idx:0, usados:new Set(), flags:new Set(),
+       frags:[], recursos:{}, comodinesGanados:[], bandas:[], efectos:[], objetivo:m.dias * ((save.mapas || []).includes(m.id) ? 0.8 : 1), ev:null, esFinal:false, escaner:false, ultimoLimite:-9, n:0, control:0};
+  if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
+  aplicarModulo();
+  if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
+  previo = null;
+  mostrar('juego');
+  banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
+}
+function guardarControl(){
+  const c = V.m.control && V.m.control[V.control];
+  if (!c || V.sem < c.en * V.objetivo) return null;
+  V.control++;
+  STATS.forEach(st => V.s[st.k] = Math.round((V.s[st.k] + MAX / 2) / 2)); previo = null; // descanso: las barras vuelven hacia el centro
+  const snap = {s:V.s, sem:V.sem, prog:V.prog, idx:V.idx, usados:[...V.usados], flags:[...V.flags], frags:V.frags, recursos:V.recursos,
+                comodinesGanados:V.comodinesGanados, ofertaComodin:V.ofertaComodin, ultimoLimite:V.ultimoLimite, n:V.n, control:V.control, comodines:{...save.comodines}, efectos:V.efectos, objetivo:V.objetivo};
+  save.puntos[V.m.id] = JSON.parse(JSON.stringify(snap)); guardar();
+  return ['PUNTO DE CONTROL', c.n + ' · la tripulación descansa y repone fuerzas. Si pierdes, volverás aquí.'];
+}
+
+function saltarFijos(){
+  const m = V.m;
+  while (V.idx < m.fijos.length && m.fijos[V.idx].cond && !m.fijos[V.idx].cond()) V.idx++;
+}
+/* Los comodines son raros, como en Lapse: como mucho una oferta por viaje, nunca al principio,
+   y casi nunca si ya llevas comodines activos. */
+const daComodin = e => [e.a, e.b].some(o => o && o.fx && (o.fx.comodin || (o.fx.chance || []).some(c => c[1].comodin)));
+function comodinPermitido(){
+  const activos = Object.keys(save.comodines).filter(k => save.comodines[k] > 0 && k !== 'bandera').length;
+  if (V.ofertaComodin || V.n < 25 || activos >= 3) return false;
+  return Math.random() < [0.25, 0.12, 0.05][activos];
+}
+function elegirEvento(){
+  const m = V.m;
+  if (V.salvado) { const s = V.salvado; V.salvado = null; return s; }
+  saltarFijos();
+  if (m.tutorial) return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
+  // barras al límite
+  if (V.n - V.ultimoLimite > 15) {
+    for (const st of STATS) {
+      const v = V.s[st.k], L = LIMITE[st.k];
+      if ((v <= 3 || v >= 17) && Math.random() < 0.08) {
+        V.ultimoLimite = V.n;
+        const e = v <= 4 ? L.bajo : L.alto;
+        const ev = {...e, pj:L.pj};
+        if (e.aEsc && save.comodines.escaner) ev.a = e.aEsc;
+        return ev;
+      }
+    }
+  }
+  if (V.efectos.length && Math.random() < 0.15) {
+    const ef = V.efectos[Math.floor(Math.random() * V.efectos.length)], E = EFECTOS[ef.k];
+    return {pj:E.pj, t:E.fix, a:{l:'Arreglarlo', fx:{...E.costo, quitar:ef.k}}, b:{l:'Dejarlo así', fx:{}}};
+  }
+  const vuelve = (V.volver || []).findIndex(x => x.en <= V.n && (!x.ev.cond || x.ev.cond()));
+  if (vuelve >= 0) return V.volver.splice(vuelve, 1)[0].ev;
+  const quedanFijos = V.idx < m.fijos.length;
+  const comodinOk = comodinPermitido();
+  if (V.sem >= V.objetivo && !quedanFijos) { V.esFinal = true; return m.final; }
+  const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / 120));
+  if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
+  const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
+  const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
+  if (!libres.length) V.usados.clear();
+  const pool = libres.length ? libres : BANCO.map((e, i) => i).filter(ok);
+  const especiales = pool.filter(i => BANCO[i].cond && !BANCO[i].raro && !daComodin(BANCO[i]));
+  let i = especiales.length && Math.random() < 0.5 ? especiales[0] : pool[Math.floor(Math.random() * pool.length)];
+  for (let t = 0; t < 5 && BANCO[i].raro && Math.random() > BANCO[i].raro; t++) i = pool[Math.floor(Math.random() * pool.length)];
+  V.usados.add(i);
+  if (daComodin(BANCO[i])) V.ofertaComodin = true;
+  return BANCO[i];
+}
+
+function siguiente(){
+  V.ev = elegirEvento();
+  V.escaner = (save.comodines.escaner || 0) > 0;
+  V.consejo = consejoIA();
+  if (!V.ev) { victoria(); return; }
+  pintar();
+}
+
+function pintar(){
+  const e = V.ev, p = PJ[e.pj];
+  $('texto').textContent = e.t;
+  $('avatar').innerHTML = retrato(e.pj); $('avatar').style.background = 'none';
+  $('nombre').textContent = p.n; $('rol').textContent = p.r;
+  const tip = V.m.tutorial && e.tip;
+  const msg = tip ? '💡 ' + e.tip : V.consejo;
+  $('tip').style.display = msg ? 'block' : 'none'; if (msg) $('tip').textContent = msg;
+  pintarComodines();
+  $('bAbandonar').style.display = V.m.tutorial ? 'none' : '';
+  pintarStats(); pintarTiempo(); mostrarDots(null);
+  const c = $('carta'); c.style.transform = ''; $('eleccion').style.opacity = 0;
+}
+let previo = null;
+function pintarStats(){
+  $('stats').innerHTML = STATS.map(st => {
+    const v = Math.max(0, Math.min(MAX, V.s[st.k])), warn = v <= 4 || v >= 16;
+    const ant = previo ? previo[st.k] : v, cls = v > ant ? ' sube' : v < ant ? ' baja' : '';
+    return '<div class="stat"><div class="ico' + cls + '"><div class="fill' + (warn ? ' warn' : '') + '" style="height:' + (ant * 100 / MAX) + '%" data-h="' + (v * 100 / MAX) + '"></div><span>' + ico('st_' + st.k, st.e) + '</span></div><div class="dot" id="dot-' + st.k + '"></div><small>' + st.n + '</small></div>';
+  }).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('.ico .fill').forEach(f => f.style.height = f.dataset.h + '%')));
+  setTimeout(() => document.querySelectorAll('.ico.sube,.ico.baja').forEach(i => i.classList.remove('sube', 'baja')), 900);
+  previo = {...V.s};
+}
+/* La IA aliada (NOVA o la nueva IA) a veces da un consejo en palabras sobre una de las opciones */
+const CONSEJO_MAL = {com:'nos vamos a quedar cortos de combustible', oxi:'el aire va a escasear', cas:'el casco va a sufrir', mor:'a la tripulación no le va a gustar', pla:'nos va a costar plata'};
+const CONSEJO_BIEN = {com:'ganaríamos combustible', oxi:'respiraríamos mejor', cas:'el casco quedaría más fuerte', mor:'la tripulación se animaría', pla:'ganaríamos plata'};
+function consejoIA(){
+  const ia = save.novaDestino === 'aliada' ? 'NOVA' : save.iaNueva ? 'LUZ' : null;
+  if (!ia || !V.ev || V.m.tutorial || Math.random() > (ia === 'NOVA' ? 0.35 : 0.2)) return '';
+  const op = Math.random() < 0.5 ? V.ev.a : V.ev.b;
+  const st = STATS.map(s => [s.k, op.fx[s.k] || 0]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]))[0];
+  if (!st || Math.abs(st[1]) < 2) return '';
+  return '🤖 ' + ia + ': «Si eliges "' + op.l + '", ' + (st[1] < 0 ? CONSEJO_MAL : CONSEJO_BIEN)[st[0]] + '».';
+}
+function pintarComodines(){
+  if (!V || !$('juego').classList.contains('on')) return;
+  const act = Object.keys(COMODINES).filter(k => (save.comodines[k] || 0) > 0);
+  $('comods').innerHTML = (save.novaDestino === 'aliada' || save.iaNueva ? '<button data-n="1" title="IA aliada">' + ico('ia', '🤖') + '</button>' : '') + act.map(k => '<button data-c="' + k + '" title="' + COMODINES[k].n + '">' + ico('co_' + k, COMODINES[k].e) + (save.comodines[k] > 1 ? '<i>' + save.comodines[k] + '</i>' : '') + '</button>').join('') +
+    V.efectos.map(e => '<button class="' + (EFECTOS[e.k].mas ? 'mix' : 'neg') + '" data-e="' + e.k + '" title="' + EFECTOS[e.k].n + '">' + ico('ef_' + e.k, EFECTOS[e.k].e) + '</button>').join('');
+  $('comods').querySelectorAll('[data-n]').forEach(b => b.onclick = () => toast('🤖 ' + (save.novaDestino === 'aliada' ? 'NOVA' : 'LUZ') + ' aliada: a veces te da un consejo sobre una de las opciones. Nunca la pierdes.', 3500));
+  $('comods').querySelectorAll('[data-c]').forEach(b => b.onclick = () => toast(COMODINES[b.dataset.c].e + ' ' + COMODINES[b.dataset.c].n + ': ' + COMODINES[b.dataset.c].d, 3500));
+  const NOMBRE = Object.fromEntries(STATS.map(st => [st.k, st.n]));
+  $('comods').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const E = EFECTOS[b.dataset.e]; toast(E.e + ' ' + E.n + ': ' + (E.mas ? 'sube tu ' + NOMBRE[E.mas] + ' pero baja tu ' + NOMBRE[E.stat] : 'baja tu ' + NOMBRE[E.stat]) + ' cada cierto tiempo.', 3500); });
+}
+function pintarTiempo(){
+  const anio = Math.floor(V.sem / 365) + 1, mes = Math.floor((V.sem % 365) / 30.42) + 1;
+  $('anio').textContent = 'AÑO ' + anio + ' · MES ' + Math.min(12, mes);
+  $('mision').textContent = 'Día ' + (V.sem + 1) + ' de viaje · Misión ' + V.m.id + ': ' + V.m.nombre;
+  $('destino').textContent = 'Destino: ' + V.m.nombre + ' · viaje de ' + V.m.dura + ' aprox.';
+}
+
+/* Puntos tipo Lapse: qué barras cambian (sin decir cuánto) */
+function cambios(fx){
+  const out = {};
+  STATS.forEach(st => { if (fx[st.k]) out[st.k] = fx[st.k]; });
+
+  if (fx.chance) fx.chance.forEach(([, f]) => STATS.forEach(st => { if (f[st.k]) out[st.k] = out[st.k] || '?'; }));
+  return out;
+}
+function mostrarDots(fx){
+  STATS.forEach(st => { const d = $('dot-' + st.k); if (d) d.innerHTML = ''; });
+  if (!fx) return;
+  const c = cambios(fx);
+  Object.entries(c).forEach(([k, v]) => {
+    const d = $('dot-' + k); if (!d) return;
+    if (V.escaner) { d.innerHTML = '<b style="color:' + (v === '?' ? '#ccc' : v > 0 ? '#7fd1c7' : '#e07b6a') + '">' + (v === '?' ? '?' : v > 0 ? '▲' : '▼') + '</b>'; }
+    else { const sz = v === '?' ? 6 : Math.abs(v) >= 2 ? 10 : 6; d.innerHTML = '<i style="width:' + sz + 'px;height:' + sz + 'px"></i>'; }
+  });
+}
+function fxTexto(fx){
+  const p = [];
+  STATS.forEach(st => { if (fx[st.k]) p.push(CORTO[st.k] + ' ' + (fx[st.k] > 0 ? '+' : '−') + Math.abs(fx[st.k])); });
+  if (fx.adv) p.push('Avanza ' + fx.adv);
+  if (fx.ret) p.push('Retraso ' + fx.ret);
+  if (fx.res) Object.entries(fx.res).forEach(([k, n]) => p.push('+' + n + ' ' + k));
+  if (fx.comodin) p.push('Comodín');
+  if (fx.frag) p.push('Recuerdo');
+  if (fx.chance) p.push(fx.chance.map(([pr, f]) => Math.round(pr * 100) + '%: ' + (fxTexto(f) || 'nada')).join(' / '));
+  return p.join(' · ') || 'Sin cambios';
+}
+
+const DESBLOQUEA = fx => !!(fx && (fx.paquete || fx.pista || fx.carta));
+function elegir(lado){
+  if (V.bloq) return; V.bloq = true; setTimeout(() => { if (V) V.bloq = false; }, 340);
+  const op = lado === 'a' ? V.ev.a : V.ev.b, otra = lado === 'a' ? V.ev.b : V.ev.a;
+  if (!V.esFinal && !DESBLOQUEA(op.fx) && DESBLOQUEA(otra.fx)) { // lo rechazaste: volverá más adelante
+    const copia = {...V.ev}; delete copia._fijo;
+    (V.volver = V.volver || []).push({ev:copia, en:V.n + 8 + Math.floor(Math.random() * 8)});
+  }
+  const notas = aplicar(op.fx);
+  // Como en Lapse: cada evento son unos pocos días (3 a 9); el tutorial avanza 2 semanas
+  if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / 120 * (0.5 + Math.random())));
+  const base = V.m.dias;
+  const dpe = base / 120; V.objetivo = Math.max(base * 0.75, Math.min(base * 1.5, V.objetivo - dpe * (op.fx.adv || 0) + dpe * (op.fx.ret || 0)));
+  V.prog = V.sem;
+  if (V.prog < 0) V.prog = 0;
+  V.n++;
+  if (V.ev._fijo) V.idx++;
+  V.efectos.forEach(e => { e.t++; e.quedan--; if (e.t % EFECTOS[e.k].cada === 0) { V.s[EFECTOS[e.k].stat] -= 2; if (EFECTOS[e.k].mas) V.s[EFECTOS[e.k].mas] += 2; } });
+  V.efectos = V.efectos.filter(e => e.quedan > 0);
+  const c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
+  if (notas.length) toast(notas.join(' · '), 2400);
+  setTimeout(() => {
+    if (revisarLimites()) return;
+    if (V.esFinal) { victoria(); return; }
+    const cpb = !V.m.tutorial && guardarControl(); if (cpb) V.bandas.push(cpb);
+    const b = V.bandas.shift();
+    if (b) { V.bandas = []; siguiente(); banda(b[0], b[1]); } else siguiente();
+    if (V.modal) { const k = V.modal; V.modal = null; modalComodin(k); }
+    if (V.modalTexto) { const t = V.modalTexto; V.modalTexto = null; modalTexto(...t); }
+  }, 320);
+}
+
+function aplicar(fx, notas = []){
+  STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += Math.round(fx[st.k] * FUERZA); });
+  if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
+  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.bandas.push(['¡NUEVO RECUERDO!', 'Fragmento de memoria ' + fx.frag]); }
+  if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
+  if (fx.nova) save.nova = (save.nova || 0) + fx.nova;
+  if (fx.garra) save.garra = (save.garra || 0) + fx.garra;
+  if (fx.garraFinal && !save.garraDestino) decidirGarra();
+  if (fx.carta && !save.cartas.includes(fx.carta)) { save.cartas.push(fx.carta); V.bandas.push(['¡NUEVA CARTA!', (CARTAS[fx.carta] ? CARTAS[fx.carta].e + ' ' : '') + fx.carta]); guardar(); }
+  if (fx.cura && !save.cura) { save.cura = true; V.efectos = V.efectos.filter(e => e.k !== 'plaga'); V.bandas.push(['¡LA CURA!', '🧪 La plaga desapareció para siempre']); guardar(); }
+  if (fx.arca && !save.arca) { save.arca = true; V.bandas.push(['EL ARCA SE UNE', '🌱 Plantar vida en la Tierra cuesta la mitad']); guardar(); }
+  if (fx.ballenaTraicion) { save.ballenaTraicion = true; V.bandas.push(['LAS BALLENAS SE FUERON', '🐋 No volverán a aparecer']); guardar(); }
+  if (fx.comodin === 'lazo') save.bodaHecha = true;
+  if (fx.novaFinal && !save.novaDestino) decidirNova();
+  if (fx.pista && !tienePista(fx.pista)) { save.pistas = (save.pistas || []).concat(fx.pista); guardar(); }
+  if (fx.paquete && !tienePaq(fx.paquete)) { save.paquetes = (save.paquetes || []).concat(fx.paquete); V.bandas.push(['¡NUEVAS CARTAS!', 'Paquete de expansión: ' + PAQUETES[fx.paquete].n]); guardar(); }
+  if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
+  if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
+  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.bandas.push([EFECTOS[fx.efecto].mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO', EFECTOS[fx.efecto].e + ' ' + EFECTOS[fx.efecto].n]); }
+  if (fx.quitarCom && save.comodines[fx.quitarCom]) { delete save.comodines[fx.quitarCom]; V.bandas.push(['PERDISTE UN COMODÍN', COMODINES[fx.quitarCom].e + ' ' + COMODINES[fx.quitarCom].n]); guardar(); }
+  if (fx.quitar) V.efectos = V.efectos.filter(e => e.k !== fx.quitar);
+  if (fx.comodin) { const C = COMODINES[fx.comodin]; save.comodines[fx.comodin] = C.fijo ? 1 : (save.comodines[fx.comodin] || 0) + 1; V.modal = fx.comodin; guardar(); }
+  if (fx.nota) notas.push(fx.nota);
+  if (fx.chance) {
+    let r = Math.random(), acc = 0;
+    for (const [pr, f] of fx.chance) { acc += pr; if (r < acc) { aplicar(f, notas); break; } }
+  }
+  return notas;
+}
+
+function revisarLimites(){
+  for (const st of STATS) {
+    let v = V.s[st.k];
+    if (v > 0 && v < MAX) continue;
+    const bajo = v <= 0;
+    if (V.m.tutorial) {
+      V.s[st.k] = bajo ? 6 : 14; pintarStats();
+      toast('Tomás: "Eso estuvo cerca. En un viaje real, ' + st.n.toLowerCase() + (bajo ? ' en 0' : ' al máximo') + ' es el fin. Esta vez lo arreglamos."', 3800);
+      continue;
+    }
+    const prot = Object.keys(COMODINES).find(k => COMODINES[k].prot === st.k && (save.comodines[k] || 0) > 0);
+    const com = prot || ((save.comodines.salvavidas || 0) > 0 ? 'salvavidas' : (save.comodines.deseo || 0) > 0 ? 'deseo' : null);
+    if (com) {
+      save.comodines[com]--; V.s[st.k] = com === 'deseo' ? MAX / 2 : bajo ? 6 : 14; guardar();
+      V.salvado = cartaSalvada(st, bajo, com); pintarStats(); pintarComodines();
+      continue;
+    }
+    derrota(st.k + (bajo ? '0' : '10'));
+    return true;
+  }
+  V.s = Object.fromEntries(Object.entries(V.s).map(([k, v]) => [k, Math.max(0, Math.min(MAX, v))]));
+  return false;
+}
+
+/* Carta que aparece cuando un comodín te salva de perder */
+const DUENO = {com:'lira', oxi:'tomas', cas:'bruno', mor:'ada', pla:'kiro'};
+const QUE_PASO = {
+  com:['¡El combustible se acabó! Los motores se apagaron.', 'Los tanques reventaron de tanto combustible.'],
+  oxi:['¡Nos quedamos sin oxígeno! Ya nadie podía respirar.', 'Había tanto oxígeno que todos se desmayaron.'],
+  cas:['¡El casco se partió! La nave se abría en dos.', 'Tanto blindaje que la nave quedó inmóvil.'],
+  mor:['¡La moral llegó a 0! La tripulación empezó un motín.', 'Nadie trabajaba. La nave era una fiesta sin control.'],
+  pla:['¡Nos quedamos sin plata! Estábamos en bancarrota.', 'Tanta plata atrajo a los piratas. Ya nos rodeaban.'],
+};
+const COMO_SALVO = {
+  salvavidas:'Pero el Salvavidas se activó y nos rescató justo a tiempo.',
+  tanque:'Pero el Tanque de Reserva estabilizó el combustible.',
+  invernadero:'Pero el Invernadero nos dio el aire que faltaba.',
+  plasma:'Pero el Escudo de Plasma mantuvo el casco entero.',
+  pacto:'Pero el Pacto de la Tripulación nos mantuvo unidos. Nadie rompió el juramento.',
+  escolta:'Pero la nave Aurora llegó a cubrirnos.',
+  marca:'Pero Los Cuervos cumplieron su palabra y nos respaldaron.',
+  altar:'Pero los fieles de Oren calmaron a todos en el Altar del Vacío.',
+  caja:'Pero los ahorros de la Caja Secreta nos sacaron del apuro.',
+  deseo:'Pero el deseo de las ballenas se cumplió y todo volvió a su lugar.',
+};
+function cartaSalvada(st, bajo, com){
+  const C = COMODINES[com] || {e:'✨', n:'Comodín'};
+  return {pj:DUENO[st.k], t:QUE_PASO[st.k][bajo ? 0 : 1] + ' ' + (COMO_SALVO[com] || 'Pero un comodín nos salvó.') + ' (' + C.e + ' ' + C.n + ' usado)',
+    a:{l:'Seguir adelante', fx:{}}, b:{l:'Seguir adelante', fx:{}}, _salvo:true};
+}
+
+/* ================== FINALES ================== */
+function cerrarViaje(){
+  save.viajes = (save.viajes || 0) + 1;
+  V.frags.forEach(f => { if (!save.fragmentos.includes(f)) save.fragmentos.push(f); });
+  Object.entries(V.recursos).forEach(([k, n]) => save.recursos[k] = (save.recursos[k] || 0) + n);
+}
+function victoria(){
+  const m = V.m;
+  cerrarViaje();
+  const premios = [];
+  if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
+  else premios.push('🃏 Ya tenías la carta ' + m.carta);
+  (m.logros || []).forEach(l => {
+    if (!(l.cond ? l.cond() : V.flags.has(l.id))) { premios.push('<span style="color:#777">✗ Logro: ' + l.n + '</span>'); return; }
+    if (save.logros.includes(l.id)) { premios.push('✓ Logro ya conseguido: ' + l.n); return; }
+    save.logros.push(l.id);
+    (l.cartas || []).forEach(c => { if (!save.cartas.includes(c)) save.cartas.push(c); });
+    if (l.aliado && !save.aliados.includes(l.aliado)) save.aliados.push(l.aliado);
+    if (l.comodin) save.comodines[l.comodin] = COMODINES[l.comodin].fijo ? 1 : (save.comodines[l.comodin] || 0) + 1;
+    if (l.res) Object.entries(l.res).forEach(([k, n]) => save.recursos[k] = (save.recursos[k] || 0) + n);
+    if (l.mapa) save.mapas = (save.mapas || []).concat(l.mapa);
+    premios.push('🏆 Logro: ' + l.n + ' → ' + l.premio);
+  });
+  V.frags.forEach(f => premios.push('🧠 Fragmento de memoria ' + f));
+  Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
+  if (save.puntos) delete save.puntos[m.id];
+  save.enRiesgo = false;
+  if (m.id === 1 && !tienePaq('estrellas')) { save.paquetes = (save.paquetes || []).concat('estrellas'); premios.push('✨ ¡NUEVAS CARTAS! Paquete de expansión: Visitas Estelares'); }
+  if (m.tutorial && save.comodines.escaner) { delete save.comodines.escaner; premios.push('🔍 El escáner viejo dejó de funcionar al llegar. Tendrás que conseguir otro.'); }
+  if (!save.misiones.includes(m.id)) save.misiones.push(m.id);
+  guardar();
+  const sig = MISIONES[m.id + 1];
+  const extra = '<p class="sub">' + m.carta + ' se agregó a tu Sistema Solar.' + (sig ? ' Se abrió la Misión ' + sig.id + ': ' + sig.nombre + '.' : ' ¡Completaste el Sistema Solar! Se abren las otras estrellas (próximamente).') + '</p>';
+  const orb = pasarOrbitas(V.sem); if (orb) premios.push(orb);
+  fin(false, m.id === 11 ? 'EL BORDE DEL SISTEMA' : 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
+}
+function derrota(clave){
+  const [titulo, texto] = DERROTAS[clave];
+  cerrarViaje();
+  const tenia = Object.keys(save.comodines).filter(k => save.comodines[k] > 0);
+  let perdidos = tenia.filter(k => k === 'escaner');
+  delete save.comodines.escaner;
+  if (save.enRiesgo) { perdidos = tenia; save.comodines = {}; save.enRiesgo = false; }
+  else if (tenia.some(k => k !== 'escaner')) save.enRiesgo = true;
+  const aviso = save.enRiesgo ? 'Tus otros comodines siguen contigo, pero si pierdes el próximo viaje, los pierdes.' : '';
+  if (!save.finales.includes(titulo)) save.finales.push(titulo);
+  pasarOrbitas(V.sem);
+  guardar();
+  const cp = save.puntos && save.puntos[V.m.id];
+  fin(true, titulo.toUpperCase(), texto, ['No conseguiste la carta ni los logros de este viaje.', (perdidos.length ? 'Perdiste: ' + perdidos.map(k => COMODINES[k].e + ' ' + COMODINES[k].n).join(', ') + '.' : 'No perdiste comodines.') + (aviso ? ' ' + aviso : ''), 'Los recuerdos y recursos encontrados sí se guardan.'], '<p class="sub">Duraste ' + tiempoTxt() + '.</p>' + (cp ? '<button class="btn" id="reintentar">Volver a ' + V.m.control[cp.control - 1].n + '</button>' : ''));
+  if (cp) { const m = V.m; $('reintentar').onclick = () => iniciar(m); }
+}
+function decidirNova(){
+  if ((save.nova || 0) >= 2) {
+    save.novaDestino = 'aliada';
+    V.bandas.push(['NOVA SE QUEDA', '🤖 NOVA eligió a la tripulación']);
+    V.modalTexto = ['🤖', 'NOVA ES TU ALIADA', 'NOVA rechazó a ÉXODO. Desde ahora, de vez en cuando, te dará consejos sobre las decisiones. Y mientras esté contigo, ÉXODO no podrá sabotear la Tierra.'];
+  } else {
+    save.novaDestino = 'traidora';
+    delete save.comodines.escaner;
+    const prot = Object.keys(save.comodines).find(k => k !== 'salvavidas');
+    if (prot) delete save.comodines[prot];
+    V.s.cas -= 4;
+    V.bandas.push(['NOVA TE TRAICIONÓ', '🤖 NOVA volvió con ÉXODO']);
+    V.modalTexto = ['🤖', 'NOVA TE TRAICIONÓ', 'NOVA volvió con ÉXODO y se llevó una sección de la nave' + (prot ? ' y tu ' + COMODINES[prot].n : '') + '. Desde ahora empiezas cada viaje con el Casco más bajo. En el Módulo podrás construir una IA nueva.'];
+  }
+  guardar();
+}
+function decidirGarra(){
+  if ((save.garra || 0) >= 2) {
+    save.garraDestino = 'aliado'; save.comodines.bandera = 1;
+    if (!save.cartas.includes('Barco de Garra')) save.cartas.push('Barco de Garra');
+    V.modalTexto = ['🏴‍☠️', 'GARRA ES TU ALIADO', 'El Capitán Garra y su hermandad navegan contigo. Ganaste la Bandera de Garra (protege el Casco) y la carta Barco de Garra.'];
+  } else {
+    save.garraDestino = 'enemigo';
+    V.efectos.push({k:'persecucion', t:0, quedan:EFECTOS.persecucion.dura});
+    V.modalTexto = ['🏴‍☠️', 'GARRA ES TU ENEMIGO', 'No confiaste en Garra, y él tampoco en ti. Sus piratas te persiguen.'];
+  }
+  guardar();
+}
+function derrotaComodines(){
+  delete save.comodines.escaner;
+  if (save.enRiesgo) { save.comodines = {}; save.enRiesgo = false; } else if (Object.keys(save.comodines).length) save.enRiesgo = true;
+}
+function tiempoTxt(){ const t = Math.round(V.sem / 30.42), a = Math.floor(t / 12), m = t % 12; return (a ? a + (a === 1 ? ' año' : ' años') : '') + (a && m ? ' y ' : '') + (m ? m + ' meses' : ''); }
+function fin(mala, titulo, sub, items, extra){
+  const el = $('fin'); el.classList.toggle('bad', mala);
+  el.innerHTML = '<div class="titulo fade">' + titulo + '</div><div class="sub">' + sub + '</div><div class="premio">' + items.join('<br>') + '</div>' + extra + '<button class="btn" id="volver">Volver al puente</button>';
+  $('volver').onclick = () => hub('misiones');
+  mostrar('fin');
+}
+
+/* ================== UI ================== */
+function modalTexto(e, titulo, texto){
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div><div class="big">' + e + '</div><strong>' + titulo + '</strong><p>' + texto + '</p><button class="btn">Entendido</button></div>';
+  m.querySelector('button').onclick = () => { m.remove(); pintarComodines(); };
+  $('app').appendChild(m);
+}
+function modalComodin(k){
+  const c = COMODINES[k], m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = '<div><div class="big">' + ico('co_' + k, c.e, 'grande') + '</div><strong>ACTIVASTE UN COMODÍN</strong><b>' + c.n + '</b><p>' + c.d + '</p><button class="btn">Entendido</button></div>';
+  m.querySelector('button').onclick = () => { m.remove(); pintarComodines(); };
+  $('app').appendChild(m);
+}
+function banda(t, s, cb){
+  const b = document.createElement('div'); b.className = 'banda';
+  b.innerHTML = '<strong>' + t + '</strong>' + s;
+  $('juego').appendChild(b);
+  setTimeout(() => { b.remove(); cb && cb(); }, 1500);
+}
+let toastT = null;
+function toast(msg, ms = 2200){
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('juego').appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), ms);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* Teclado: flechas izquierda y derecha */
+document.addEventListener('keydown', e => {
+  if (!V || !V.ev || !$('juego').classList.contains('on')) return;
+  if (e.key === 'ArrowLeft') elegir('a'); if (e.key === 'ArrowRight') elegir('b');
+});
+let abandonarArmado = false;
+$('bAbandonar').onclick = () => {
+  if (!V) return;
+  if (!abandonarArmado) { abandonarArmado = true; $('bAbandonar').textContent = '¿Seguro? Toca otra vez'; toast('Si sales, cuenta como viaje perdido: no consigues la carta y pierdes el escáner.', 3000);
+    setTimeout(() => { abandonarArmado = false; $('bAbandonar').textContent = 'Salir del viaje'; }, 3000); return; }
+  abandonarArmado = false; $('bAbandonar').textContent = 'Salir del viaje'; cerrarViaje(); derrotaComodines(); guardar(); hub();
+};
+
+function inclinar(dir, dx){
+  const c = $('carta'), el = $('eleccion');
+  c.style.transform = dir ? 'translateX(' + (dir * dx) + 'px) rotate(' + (dir * dx / 18) + 'deg)' : '';
+  if (!dir || !V || !V.ev) { el.style.opacity = 0; return; }
+  el.textContent = dir < 0 ? V.ev.a.l : V.ev.b.l;
+  el.className = 'eleccion' + (dir > 0 ? ' der' : '');
+  el.style.opacity = Math.min(1, dx / 50);
+}
+/* Deslizar la carta como en Lapse */
+(function(){
+  const c = $('carta'); let x0 = null, dx = 0;
+  c.addEventListener('pointerdown', e => { if (!V || !V.ev) return; x0 = e.clientX; dx = 0; c.classList.add('drag'); c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => {
+    if (x0 === null) return; dx = e.clientX - x0;
+    const dir = Math.sign(dx); inclinar(dir, Math.abs(dx));
+    mostrarDots(dir < 0 ? V.ev.a.fx : dir > 0 ? V.ev.b.fx : null);
+  });
+  const soltar = () => {
+    if (x0 === null) return; c.classList.remove('drag'); x0 = null;
+    if (Math.abs(dx) > 90) elegir(dx < 0 ? 'a' : 'b'); else { inclinar(0, 0); mostrarDots(null); }
+  };
+  c.addEventListener('pointerup', soltar); c.addEventListener('pointercancel', soltar);
+})();
+
+/* ================== INICIO ================== */
+cargar(() => { if (save && save.nombre) { save.puntos = save.puntos || {}; delete save.comodines.descartar; delete save.comodines.freno; hub(); } else intro(); });
