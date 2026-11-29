@@ -335,6 +335,7 @@ function elegir(lado){
     const copia = {...V.ev}; delete copia._fijo;
     (V.volver = V.volver || []).push({ev:copia, en:V.n + 8 + Math.floor(Math.random() * 8)});
   }
+  const antes = {...V.s}, pjEv = V.ev.pj;
   const notas = aplicar(op.fx);
   // Como en Lapse: cada evento son unos pocos días (3 a 9); el tutorial avanza 2 semanas
   if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / 120 * (0.5 + Math.random())));
@@ -347,7 +348,6 @@ function elegir(lado){
   V.efectos.forEach(e => { e.t++; e.quedan--; if (e.t % EFECTOS[e.k].cada === 0) { V.s[EFECTOS[e.k].stat] -= 2; if (EFECTOS[e.k].mas) V.s[EFECTOS[e.k].mas] += 2; } });
   V.efectos = V.efectos.filter(e => e.quedan > 0);
   const c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
-  if (notas.length) toast(notas.join(' · '), 2400);
   setTimeout(() => {
     if (revisarLimites()) return;
     if (V.esFinal) { victoria(); return; }
@@ -356,6 +356,7 @@ function elegir(lado){
     if (b) { V.bandas = []; siguiente(); banda(b[0], b[1]); } else siguiente();
     if (V.modal) { const k = V.modal; V.modal = null; modalComodin(k); }
     if (V.modalTexto) { const t = V.modalTexto; V.modalTexto = null; modalTexto(...t); }
+    if (notas.length) modalSuceso(notas, pjEv, antes);
   }, 320);
 }
 
@@ -537,6 +538,14 @@ function modalTexto(e, titulo, texto){
   const m = document.createElement('div'); m.className = 'modal';
   m.innerHTML = '<div><div class="big">' + e + '</div><strong>' + titulo + '</strong><p>' + texto + '</p><button class="btn">Entendido</button></div>';
   m.querySelector('button').onclick = () => { m.remove(); pintarComodines(); };
+  $('app').appendChild(m);
+}
+/* Ventana grande "ESTO PASÓ" cuando una decisión tenía un resultado incierto */
+function modalSuceso(notas, pj, antes){
+  const cambios = STATS.filter(st => V && V.s[st.k] !== antes[st.k]).map(st => '<span class="sc-st">' + ico('st_' + st.k, st.e) + '<i class="' + (V.s[st.k] > antes[st.k] ? 'up' : 'down') + '">' + (V.s[st.k] > antes[st.k] ? '▲' : '▼') + '</i></span>').join('');
+  const m = document.createElement('div'); m.className = 'modal suceso';
+  m.innerHTML = '<div><span class="sc-ret">' + (pj && PJ[pj] ? retrato(pj) : '') + '</span><strong>ESTO PASÓ</strong>' + notas.map(n => '<p>' + esc(n) + '</p>').join('') + (cambios ? '<div class="sc-cambios">' + cambios + '</div>' : '') + '<button class="btn">Seguir</button></div>';
+  m.querySelector('button').onclick = () => m.remove();
   $('app').appendChild(m);
 }
 function modalComodin(k){

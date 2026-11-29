@@ -225,3 +225,15 @@
   .sobre-c small{color:var(--dim);font-size:10px}
 
   details.vacio summary{cursor:pointer;list-style:none}
+
+  /* ESTO PASÓ */
+  .modal.suceso>div{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .sc-ret{width:120px;height:120px;border-radius:14px;overflow:hidden;display:block}
+  .suceso strong{letter-spacing:4px;font-size:18px}
+  .suceso p{font-size:17px;line-height:1.4;margin:0}
+  .sc-cambios{display:flex;gap:14px;justify-content:center;margin:6px 0}
+  .sc-st{display:flex;flex-direction:column;align-items:center;font-size:22px}
+  .sc-st .ic{width:32px;height:32px}
+  .sc-st i{font-style:normal;font-size:14px}
+  .sc-st i.up{color:#3a9a7a}.sc-st i.down{color:#c0504d}
+  .modal.suceso>div{width:min(320px,86vw);max-width:none}
