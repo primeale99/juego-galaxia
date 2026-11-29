@@ -11,26 +11,27 @@ Juego de cartas espacial de Alejandro IS con tres modos:
 | Carpeta o archivo | Qué es |
 | --- | --- |
 | `src/` | El código del juego en partes: historia, cartas, ilustraciones, pantallas y Versus |
-| `build.py` | Junta todo en `Index.html` (la versión para Google Apps Script) |
-| `build_web.py` | Arma la versión web instalable en `web/` |
-| `config_web.json` | Nombre de la app y dirección del servidor del Versus en línea |
-| `Codigo.gs` | El servidor en Google Apps Script: partidas, salas del Versus y chat |
-| `web/` | Lo que se publica en Netlify |
-| `netlify.toml` | Le dice a Netlify que publique la carpeta `web/` |
+| `build.py` | Junta todo en `Index.html` (la versión de prueba para Google Apps Script) |
+| `build_web.py` | Arma `web/`, que es lo que va dentro de la app |
+| `config_web.json` | Nombre de la app y dirección de Firebase para el Versus en línea |
+| `database.rules.json` | Reglas de seguridad de la base de Firebase |
+| `capacitor.config.json` | Configuración de la app de Android |
+| `assets/` | Ícono, pantalla de carga y firma de la app |
+| `.github/workflows/android.yml` | El robot de GitHub que arma el APK |
+| `Codigo.gs` | Servidor de Google Apps Script, solo para las pruebas |
 
-## Cómo actualizar
+## Cómo sale el APK
 
-1. Cambia lo que necesites en `src/`.
-2. Ejecuta `python3 build_web.py`. Eso arma `Index.html` y `web/` al mismo tiempo.
-3. Sube los cambios a GitHub. Netlify publica la nueva versión sola, y los celulares que tienen la app instalada ven el aviso "¡Llegó una actualización!".
+Cada vez que se suben cambios a `main`, GitHub arma el APK solo, en unos 5 minutos:
 
-## Versus en línea desde la versión web
+- Desde el celular, entra a **Releases** del repositorio y descarga `JuegoDeGalaxia.apk`.
+- Como la firma es siempre la misma, cada APK nuevo se instala encima del anterior sin perder la partida.
 
-La versión web usa el mismo Apps Script como servidor:
+## Versus en línea con Firebase
 
-1. En Apps Script, pega `Codigo.gs` e `Index.html`.
-2. Ve a **Implementar → Nueva implementación → Aplicación web**, con **Ejecutar como: Yo** y **Quién tiene acceso: Cualquier usuario**.
-3. Copia la dirección que termina en `/exec` y pégala en `config_web.json`, en `"api"`.
-4. Vuelve a ejecutar `python3 build_web.py` y sube los cambios.
+1. En la consola de Firebase, abre tu proyecto, ve a **Realtime Database** y toca **Crear base de datos**.
+2. En la pestaña **Reglas**, pega el contenido de `database.rules.json` y publica.
+3. Copia la dirección de la base (por ejemplo `https://tu-proyecto-default-rtdb.firebaseio.com`) y pégala en `config_web.json`, en `"firebase"`.
+4. Sube el cambio: el próximo APK ya trae el Versus en línea.
 
-En la versión web, la partida de cada jugador se guarda en su propio celular.
+La partida de cada jugador se guarda en su propio celular.

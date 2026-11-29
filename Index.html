@@ -1907,18 +1907,45 @@ function arteCarta(n){
 
 /* ================== GUARDADO ================== */
 const enAppsScript = typeof google !== 'undefined' && google.script && google.script.run;
-/* Versión web (GitHub/Netlify): el Versus en línea usa el mismo Apps Script como servidor, por internet.
-   La dirección se pone en window.GALAXIA_API (en index.html). La partida se guarda en el celular. */
-const API_URL = (typeof window !== 'undefined' && window.GALAXIA_API) || '';
-const enLinea = !!(enAppsScript || API_URL);
+/* Versión app (APK) y web: el Versus en línea usa Firebase Realtime Database como servidor.
+   La dirección de la base se pone en window.GALAXIA_FIREBASE. La partida se guarda en el celular. */
+const FIREBASE_URL = ((typeof window !== 'undefined' && window.GALAXIA_FIREBASE) || '').replace(/\/$/, '');
+const enLinea = !!(enAppsScript || FIREBASE_URL);
+const fb = (ruta, opciones) => fetch(FIREBASE_URL + '/' + ruta + '.json', opciones).then(x => { if (!x.ok) throw new Error('Servidor: ' + x.status); return x.json(); });
+const SERVIDOR_FB = {
+  async vsCrear(json){
+    for (let t = 0; t < 8; t++) {
+      const sala = Array.from({length:4}, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random() * 24)]).join('');
+      if (await fb('salas/' + sala + '/hora')) continue; // ya existe
+      await fb('salas/' + sala, {method:'PUT', body:JSON.stringify({estado:json, hora:{'.sv':'timestamp'}})});
+      return sala;
+    }
+    throw new Error('No se encontró un código libre');
+  },
+  vsLeer: sala => fb('salas/' + sala + '/estado'),
+  async vsGuardar(sala, json){
+    const actual = await fb('salas/' + sala + '/estado');
+    if (actual && JSON.parse(actual).v >= JSON.parse(json).v) return null; // solo se guarda si es más nuevo
+    await fb('salas/' + sala, {method:'PATCH', body:JSON.stringify({estado:json, hora:{'.sv':'timestamp'}})});
+    return null;
+  },
+  async vsChat(sala, json){
+    const m = JSON.parse(json); m.t = String(m.t || '').slice(0, 80); m.de = String(m.de || '').slice(0, 30);
+    await fb('chats/' + sala, {method:'POST', body:JSON.stringify(m)});
+    return null;
+  },
+  async vsLeerChat(sala){
+    const d = await fb('chats/' + sala, {}).catch(() => null);
+    return JSON.stringify(Object.values(d || {}).slice(-20));
+  },
+};
 function srv(){
   if (enAppsScript) return google.script.run;
   let ok = () => {}, bad = () => {};
   const r = new Proxy({}, {get(_, fn){
     if (fn === 'withSuccessHandler') return f => { ok = f; return r; };
     if (fn === 'withFailureHandler') return f => { bad = f; return r; };
-    return (...args) => fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({fn, args})})
-      .then(x => x.json()).then(d => d.error ? bad(new Error(d.error)) : ok(d.r)).catch(e => bad(e));
+    return (...args) => Promise.resolve().then(() => SERVIDOR_FB[fn](...args)).then(x => ok(x)).catch(e => bad(e));
   }});
   return r;
 }

@@ -1,0 +1,71 @@
+# Arma el APK del juego cada vez que se suben cambios a main.
+# El APK queda en "Releases" (para descargarlo desde el celular) y en "Actions" como artefacto.
+name: APK de Android
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Armar la versión web del juego
+        run: python3 build_web.py
+
+      - name: Instalar Capacitor
+        run: npm install
+
+      - name: Crear el proyecto de Android
+        run: |
+          npx cap add android
+          npx @capacitor/assets generate --android --iconBackgroundColor '#0d0d12' --splashBackgroundColor '#1b1916'
+          # el juego es vertical
+          sed -i 's/<activity/<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
+          # número de versión: sube solo con cada compilación
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" android/app/build.gradle
+          sed -i "s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/" android/app/build.gradle
+          npx cap sync android
+
+      - name: Firma fija (para poder actualizar sin desinstalar)
+        run: mkdir -p ~/.android && cp assets/debug.keystore ~/.android/debug.keystore
+
+      - name: Compilar el APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../JuegoDeGalaxia.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: JuegoDeGalaxia-apk
+          path: JuegoDeGalaxia.apk
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.${{ github.run_number }}
+          name: Juego de Galaxia 1.1.${{ github.run_number }}
+          body: Descarga JuegoDeGalaxia.apk desde el celular e instálala.
+          files: JuegoDeGalaxia.apk
+          make_latest: true

@@ -1,4 +1,4 @@
-# Arma la versión web (GitHub / Netlify) en web/ a partir de Index.html
+# Arma web/ a partir de Index.html: es lo que va dentro de la app de Android (APK)
 import os, re, json, hashlib
 raiz = os.path.dirname(os.path.abspath(__file__))
 os.system('python3 ' + os.path.join(raiz, 'build.py'))
@@ -7,9 +7,9 @@ cfg = json.load(open(os.path.join(raiz, 'config_web.json'), encoding='utf-8'))
 version = hashlib.md5(html.encode()).hexdigest()[:8]
 cabeza = ('<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#1b1916">\n'
           '<link rel="icon" href="iconos/icono-192.png">\n<link rel="apple-touch-icon" href="iconos/icono-192.png">\n'
-          '<script>window.GALAXIA_API = ' + json.dumps(cfg.get('api', '')) + ';</script>\n')
+          '<script>window.GALAXIA_FIREBASE = ' + json.dumps(cfg.get('firebase', '')) + ';</script>\n')
 html = html.replace('</head>', cabeza + '</head>', 1)
-pie = ("<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r => {"
+pie = ("<script>if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').then(r => {"
        "r.onupdatefound = () => { const w = r.installing; w.onstatechange = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { "
        "const d = document.createElement('div'); d.className = 'toast'; d.style.cursor = 'pointer'; d.textContent = '¡Llegó una actualización! Toca para cargarla.'; d.onclick = () => location.reload(); (document.getElementById('app') || document.body).appendChild(d); } }; }; });</script>\n")
 html = html.replace('</body>', pie + '</body>', 1)
