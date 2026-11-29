@@ -3181,25 +3181,27 @@ function bajarChat(){
 
 /* ---------- Pestaña Versus ---------- */
 function vistaVersus(){
+  const modo = modoVs();
   let h = '<div><h1>VERSUS</h1><div class="sub">Duelos de cartas por turnos contra las otras naves que escaparon de la Tierra.</div></div>';
-  if (!save.cartas.includes('El Sol')) return h + '<div class="vacio">Necesitas la carta <b>El Sol</b> para tener una estrella. Completa la Misión 1.</div>';
   if (!save.bienvenidaVs) {
     save.bienvenidaVs = true; const regalo = [];
     for (let i = 0; i < 5; i++) { const n = cartaPremio(1); if (n) regalo.push(n); }
     guardar();
     if (regalo.length) h += '<div class="frag" style="font-style:normal"><b>🎁 Sobre de bienvenida</b><br>Recibiste ' + regalo.join(', ') + '.</div>';
   }
+  h += '<div class="frag" style="font-style:normal"><b>👥 Jugar con otra persona</b><br>1. Uno toca <b>Crear sala</b> y le aparece un código de 4 letras.<br>2. El otro escribe ese código y toca <b>Unirse</b>.<br>3. ¡Listo! Juegan por turnos, cada uno en su celular. Con 💬 se mandan reacciones.</div>';
+  h += '<div><h2>CONTRA OTRO JUGADOR</h2><button class="mision" id="vsCrear"><span>Crear sala (' + MODOS_VS[modo].n + ')</span><span>＋</span></button>';
+  h += '<div style="display:flex;gap:8px"><input id="vsCodigo" maxlength="4" placeholder="CÓDIGO" style="flex:1;font-family:inherit;font-size:16px;padding:12px;background:var(--panel);color:var(--light);border:0;text-transform:uppercase"><button class="btn" id="vsUnir">Unirse</button></div>';
+  if (!enLinea) h += '<div class="sub" style="margin-top:6px">El duelo en línea necesita conexión con el servidor.</div>';
+  h += '</div>';
   h += '<details class="vacio"><summary><b>Cómo se juega</b> (toca para ver)</summary>Tu estrella es tu vida. Cada turno ganas energía para invocar planetas, poner lunas, lanzar asteroides, desatar fenómenos o poner un campo. Puedes atacar la estrella rival mientras no tenga un 🛡️ Protector. Ventajas: 🔥 gana a ❄️, ❄️ a 🌊, 🌊 a 🔥, 🌪️ a 🪨, 🪨 a 🌿 y 🌿 a 🌪️ (+2 de daño). Los eventos se mezclan solos en el mazo y pasan apenas los robas.<br><br>' + Object.values(HAB).map(x => x.e + ' <b>' + x.n + '</b>: ' + x.d).join('<br>') + '</details>';
-  const modo = modoVs();
+
   h += '<div><h2>MODO</h2><div class="vmodos">' + Object.entries(MODOS_VS).map(([k, m]) => '<button class="' + (k === modo ? 'on' : '') + '" data-modo="' + k + '">' + m.n + '</button>').join('') + '</div><div class="sub">' + MODOS_VS[modo].d + '</div></div>';
   const mv = mazoValido(), total = PREMIOS_VS.length, tengo = PREMIOS_VS.filter(n => save.cartas.includes(n)).length;
   h += '<div><h2>MI MAZO</h2><button class="mision" id="vsMazo"><span>Armar mi mazo<br><small class="sub">' + (mv.length ? mv.length + '/' + MAZO_TAM + ' cartas elegidas' + (mv.length < MAZO_TAM ? ' (se completa solo)' : '') : 'Automático: tus cartas + básicas') + '</small></span><span>✎</span></button>';
   h += '<button class="mision" id="vsSobre"' + ((save.recursos['Polvo estelar'] || 0) >= 4 && tengo < total ? '' : ' disabled') + '><span>' + ico('Polvo estelar') + 'Abrir un Sobre Estelar<br><small class="sub">4 Polvo estelar · 2 cartas al azar · Cartas de Versus: ' + tengo + '/' + total + '</small></span><span>🎴</span></button></div>';
   h += '<div><h2>CONTRA LA IA</h2>' + RIVALES_IA.map((r, i) => '<button class="mision rival" data-ia="' + i + '"><span class="rv-ret">' + retrato(r.pj) + '</span><span>' + r.n + '<br><small class="sub">' + DIFICULTAD[r.dif] + (r.jefe ? ' · JEFE' : '') + ' · ' + r.d + '</small></span><span>▶</span></button>').join('') + '</div>';
-  h += '<div><h2>CONTRA OTRO JUGADOR</h2><button class="mision" id="vsCrear"><span>Crear sala (' + MODOS_VS[modo].n + ')</span><span>＋</span></button>';
-  h += '<div style="display:flex;gap:8px"><input id="vsCodigo" maxlength="4" placeholder="CÓDIGO" style="flex:1;font-family:inherit;font-size:16px;padding:12px;background:var(--panel);color:var(--light);border:0;text-transform:uppercase"><button class="btn" id="vsUnir">Unirse</button></div>';
-  if (!enLinea) h += '<div class="sub" style="margin-top:6px">El duelo en línea necesita conexión con el servidor.</div>';
-  h += '</div><div class="sub">Duelos ganados: ' + (save.victoriasVs || 0) + ' de ' + (save.duelosVs || 0) + '</div>';
+  h += '<div class="sub">Duelos ganados: ' + (save.victoriasVs || 0) + ' de ' + (save.duelosVs || 0) + '</div>';
   return h;
 }
 function eventosVersus(v){
