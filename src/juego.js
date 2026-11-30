@@ -200,8 +200,16 @@ function hub(p){
   if (pestana === 'memoria') {
     if (IMG.nave) h += '<div class="portada" style="aspect-ratio:2/1"><img src="' + IMG.nave + '" alt=""></div>';
     h += '<div><h1>MEMORIA</h1><div class="sub">Lo que recuerdas de la extinción</div></div>';
-    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
-    h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
+    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
+    const fh = save.finalesH || [], fa = save.finalesAlt || [];
+    h += '<div><h2>FINALES · ' + fh.length + '/' + ORDEN_FINALES.length + '</h2>' + ORDEN_FINALES.map(k => fh.includes(k)
+      ? '<div class="final-h"><b>' + FINALES_H[k].n + '</b><span>' + FINALES_H[k].t + '</span></div>'
+      : '<div class="final-h oculto"><b>???</b><span>Pista: ' + FINALES_H[k].pista + '</span></div>').join('') +
+      (fh.length ? '<div class="eco-box"><b>⏳ Eco</b><span>"Ya estuvimos aquí. ¿Quieres intentarlo otra vez?" Vuelves a Urano con todas tus cartas y recuerdos, y puedes decidir distinto con Mara, NOVA y ÉXODO.</span><button class="btn" id="aUrano">Volver a Urano</button></div>' : '') + '</div>';
+    h += '<div><h2>FINALES ALTERNATIVOS · ' + fa.length + '/' + Object.keys(FINALES_ALT).length + '</h2>' + Object.keys(FINALES_ALT).map(k => fa.includes(k)
+      ? '<div class="final-h alt"><b>' + FINALES_ALT[k].n + '</b><span>' + FINALES_ALT[k].t + '</span></div>'
+      : '<div class="final-h oculto"><b>???</b><span>' + MISIONES[FINALES_ALT[k].m].nombre + '</span></div>').join('') + '</div>';
+    h += '<div><h2>DERROTAS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguna.</span>') + '</div></div>';
     h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
     if (FIREBASE_URL) h += '<div><h2>RESPALDO EN LA NUBE</h2><div class="sub">Tu partida se guarda sola en el servidor. Anota este código: con él la recuperas si cambias de celular o reinstalas la app.</div>' +
       '<div class="codigo-nube">' + codigoRespaldo().replace(/(....)(....)/, '$1-$2') + '</div><div class="sub">' + (save.ultimoRespaldo ? 'Último respaldo: ' + new Date(save.ultimoRespaldo).toLocaleString() : 'Todavía sin respaldo') + '</div>' +
@@ -214,7 +222,7 @@ function hub(p){
   if (pestana === 'versus') eventosVersus(v);
   if (pestana === 'mazo') eventosMazo(v);
   if (pestana === 'cartas') eventosCartas(v);
-  if (pestana === 'memoria') eventosRespaldo();
+  if (pestana === 'memoria') { eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
   mostrar('hub');
@@ -236,7 +244,7 @@ function iniciar(m, desdeCero){
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
   if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
-  V.forzar = eventosPendientes(m);
+  V.forzar = eventosPendientes(m).map(x => PAQ_DIRECTO.includes(x.ev._lore) ? {...x, ev:{_paqDirecto:x.ev._lore}} : x).concat(momentosPendientes(m));
   previo = null;
   mostrar('juego');
   banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
@@ -267,14 +275,22 @@ function comodinPermitido(){
 function elegirEvento(){
   const m = V.m;
   if (V.salvado) { const s = V.salvado; V.salvado = null; return s; }
-  saltarFijos();
-  if (m.tutorial) return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
-  // escena de presentación de un paquete recién desbloqueado
+  // escena en curso (paquete, llegada, momento grande o final)
   if (V.escena && V.escena.length) return V.escena.shift();
+  saltarFijos();
+  if (m.tutorial) {
+    if (V.idx === m.fijos.length - 1 && !V.llegada) { V.llegada = true; V.escena = armarEscena('l_0', LLEGADAS[0]()); return V.escena.shift(); }
+    return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
+  }
   if (save.escenasPend && save.escenasPend.length) { V.escena = construirEscena(save.escenasPend[0]); if (V.escena.length) return V.escena.shift(); save.escenasPend.shift(); }
   // lore principal y paquetes rechazados: salen sí o sí en este viaje
   const fz = (V.forzar || []).findIndex(x => x.en <= V.n || V.sem >= V.objetivo * 0.9);
-  if (fz >= 0) return V.forzar.splice(fz, 1)[0].ev;
+  if (fz >= 0) {
+    const x = V.forzar.splice(fz, 1)[0].ev;
+    if (x._momento) { V.escena = armarMomento(x._momento); return V.escena.length ? V.escena.shift() : elegirEvento(); }
+    if (x._paqDirecto) { if (!tienePaq(x._paqDirecto)) desbloquearPaquete(x._paqDirecto); return elegirEvento(); }
+    return x;
+  }
   // barras al límite
   if (V.n - V.ultimoLimite > 15) {
     for (const st of STATS) {
@@ -296,7 +312,15 @@ function elegirEvento(){
   if (vuelve >= 0) return V.volver.splice(vuelve, 1)[0].ev;
   const quedanFijos = V.idx < m.fijos.length;
   const comodinOk = comodinPermitido();
-  if (V.sem >= V.objetivo && !quedanFijos) { V.esFinal = true; return m.final; }
+  if (V.sem >= V.objetivo && !quedanFijos) {
+    // escena de llegada (en Génesis: la decisión con la llave)
+    if (LLEGADAS[m.id] && !V.llegada) {
+      V.llegada = true;
+      const L = m.id === 11 ? decisionGenesis() : armarEscena('l_' + m.id, LLEGADAS[m.id]());
+      if (L.length) { V.escena = L; return V.escena.shift(); }
+    }
+    V.esFinal = true; return m.final;
+  }
   const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / 120));
   if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
   const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
@@ -407,11 +431,32 @@ function elegir(lado){
   const op = lado === 'a' ? V.ev.a : V.ev.b, otra = lado === 'a' ? V.ev.b : V.ev.a;
   if (V.ev._escena) { // escena: no cambia barras ni días; la respuesta abre la carta siguiente
     const e = V.ev, c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
+    const fx = op.fx || {}, antes = {...V.s};
+    const notas = Object.keys(fx).length ? aplicar(fx) : [];
+    if (fx.mas) V.escena = fx.mas.map(x => ({...x})).concat(V.escena || []);
+    if (fx.finalH) { const k = resolverFinal(fx.finalH); V.finalH = k; guardarFinal(k); V.escena = cartasFinal(k); }
+    const extras = () => {
+      const b = V.bandas.shift(); V.bandas = []; if (b) banda(b[0], b[1]);
+      if (V.modalTexto) { const t = V.modalTexto; V.modalTexto = null; modalTexto(...t); }
+      if (notas.length) modalSuceso(notas, e.pj, antes);
+    };
     setTimeout(() => {
-      if (e._ultima) { save.escenasPend = (save.escenasPend || []).filter(x => x !== e._escena); V.escena = null; guardar(); animarNuevasCartas(e._escena, siguiente); return; }
+      const key = e._escena;
+      if (e._ultima) {
+        V.escena = null; V.ev = null;
+        if (key === 'fin') { victoria(); return; }
+        if (key.startsWith('m_')) {
+          const k = key.slice(2); save.momentos = [...new Set((save.momentos || []).concat(k))]; guardar();
+          if (MOMENTOS[k].despues) V.escena = MOMENTOS[k].despues();
+        } else if (PAQUETES[key]) {
+          save.escenasPend = (save.escenasPend || []).filter(x => x !== key); guardar();
+          animarNuevasCartas(key, () => { siguiente(); extras(); }); return;
+        }
+        siguiente(); extras(); return;
+      }
       const sig = V.escena && V.escena[0], r = e._resp[lado === 'a' ? 0 : 1];
       if (sig && r) sig.t = r + ' ' + sig.t;
-      siguiente();
+      siguiente(); extras();
     }, 320);
     return;
   }
@@ -436,6 +481,7 @@ function elegir(lado){
   V.efectos = V.efectos.filter(e => e.quedan > 0);
   const c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
   setTimeout(() => {
+    if (V.finalAlt) { finalAlternativo(V.finalAlt); return; }
     if (revisarLimites()) return;
     if (V.esFinal) { victoria(); return; }
     const cpb = !V.m.tutorial && guardarControl(); if (cpb) V.bandas.push(cpb);
@@ -457,6 +503,9 @@ function aplicar(fx, notas = []){
   if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
   if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.bandas.push(['¡NUEVO RECUERDO!', 'Fragmento de memoria ' + fx.frag]); }
   if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
+  if (fx.flag2) V.flags.add(fx.flag2);
+  if (fx.luz && !save.iaNueva) { save.iaNueva = true; guardar(); }
+  if (fx.finalAlt) V.finalAlt = fx.finalAlt;
   if (fx.nova) save.nova = (save.nova || 0) + fx.nova;
   if (fx.garra) save.garra = (save.garra || 0) + fx.garra;
   if (fx.garraFinal && !save.garraDestino) decidirGarra();
@@ -567,6 +616,11 @@ function victoria(){
   const sig = MISIONES[m.id + 1];
   const extra = '<p class="sub">' + m.carta + ' se agregó a tu Sistema Solar.' + (sig ? ' Se abrió la Misión ' + sig.id + ': ' + sig.nombre + '.' : ' ¡Completaste el Sistema Solar! Se abren las otras estrellas (próximamente).') + '</p>';
   const orb = pasarOrbitas(V.sem); if (orb) premios.push(orb);
+  if (m.id === 11 && V.finalH) {
+    const F = FINALES_H[V.finalH];
+    fin(false, 'FINAL: ' + F.n.toUpperCase(), F.t, premios, '<p class="sub">Finales conseguidos: ' + save.finalesH.length + ' de ' + ORDEN_FINALES.length + '. En Memoria, Eco te ofrece volver a Urano para tomar otras decisiones y conseguir los demás.</p><p class="sub">El Sistema Solar sigue contigo. Y en algún lugar entre las estrellas, la copia de ÉXODO también.</p>');
+    return;
+  }
   fin(false, m.id === 11 ? 'EL BORDE DEL SISTEMA' : 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
 }
 function derrota(clave){
@@ -584,6 +638,37 @@ function derrota(clave){
   const cp = save.puntos && save.puntos[V.m.id];
   fin(true, titulo.toUpperCase(), texto, ['No conseguiste la carta ni los logros de este viaje.', (perdidos.length ? 'Perdiste: ' + perdidos.map(k => COMODINES[k].e + ' ' + COMODINES[k].n).join(', ') + '.' : 'No perdiste comodines.') + (aviso ? ' ' + aviso : ''), 'Los recuerdos y recursos encontrados sí se guardan.'], '<p class="sub">Duraste ' + tiempoTxt() + '.</p>' + (cp ? '<button class="btn" id="reintentar">Volver a ' + V.m.control[cp.control - 1].n + '</button>' : ''));
   if (cp) { const m = V.m; $('reintentar').onclick = () => iniciar(m); }
+}
+/* Final alternativo: una derrota con historia. Eco te rebobina a la misión anterior. */
+function finalAlternativo(k){
+  const F = FINALES_ALT[k], m = V.m;
+  cerrarViaje();
+  save.finalesAlt = [...new Set((save.finalesAlt || []).concat(k))];
+  if (save.puntos) delete save.puntos[m.id];
+  guardar();
+  const el = $('fin'); el.classList.add('bad');
+  el.innerHTML = '<div class="sub">FINAL ALTERNATIVO</div><div class="titulo fade">' + F.n.toUpperCase() + '</div><div class="premio" style="text-align:center">' + F.t + '</div><div class="sub">Final alternativo ' + save.finalesAlt.length + ' de ' + Object.keys(FINALES_ALT).length + '. Queda guardado en Memoria.</div><button class="btn" id="volver">Seguir</button>';
+  $('volver').onclick = () => {
+    const d = document.createElement('div'); d.className = 'interferencia';
+    d.innerHTML = '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te encontró antes de que fuera tarde.</p><small>"Ya estuvimos aquí."</small>';
+    $('app').appendChild(d);
+    const destino = MISIONES[Math.max(1, m.id - 1)];
+    setTimeout(() => { d.remove(); iniciar(destino, true); }, 3200);
+  };
+  mostrar('fin');
+}
+/* Después del primer final: Eco te lleva de vuelta a Urano para tomar otras decisiones */
+function volverAUrano(){
+  save.misiones = save.misiones.filter(x => x < 9);
+  delete save.novaDestino; save.iaNueva = false; save.nova = 1;
+  save.pistas = (save.pistas || []).filter(x => !['perdon', 'promesa', 'encerrada'].includes(x));
+  save.momentos = (save.momentos || []).filter(x => !['mara', 'exodo', 'gen1', 'gen2'].includes(x));
+  [9, 10, 11].forEach(i => { if (save.puntos) delete save.puntos[i]; });
+  guardar();
+  const d = document.createElement('div'); d.className = 'interferencia';
+  d.innerHTML = '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te toma de la mano. "Ya estuvimos aquí. Esta vez, elige distinto."</p>';
+  $('app').appendChild(d);
+  setTimeout(() => { d.remove(); iniciar(MISIONES[9], true); }, 3200);
 }
 function decidirNova(){
   if ((save.nova || 0) >= 2) {

@@ -25,9 +25,9 @@ const ESCENAS = {
     ['oren', 0, 'Me llamo Oren. Algunos me escuchan, otros no. Su tripulación decidirá. Yo solo voy a mirar por la ventana.'],
   ],
   estrellas:[
-    ['sora', 1, '…¿me escuchan? Esta antena no se usaba desde hace años.', 'Fuerte y claro.', '¿Quién está ahí?', '¡Por fin!', 'Alguien que se quedó cuidando las luces.'],
-    ['sora', 1, 'Desde aquí veo todo lo que hace el Sol: llamaradas, vientos, tormentas. Puedo avisarles antes de que les lleguen.', '¿Estás sola?', '¿Qué pides a cambio?', 'Sí, estoy sola.', 'Nada difícil.'],
-    ['sora', 0, 'Soy Sora, operadora de la estación solar. Lo único que pido es que me contesten cuando llame. A veces el silencio pesa más que una tormenta.'],
+    ['sora', 0, '…¿me escuchan? Soy yo otra vez, Sora. Prometí avisarles y aquí estoy.', 'Fuerte y claro.', '¿Pasó algo?', '¡Qué bueno oírlos!', 'Todavía no. Pero el Sol está inquieto.'],
+    ['sora', 0, 'Desde aquí veo todo lo que hace el Sol: llamaradas, vientos, tormentas. Les voy a avisar antes de que les lleguen. Y de otras cosas que vienen de las estrellas.', '¿Otras cosas?', '¿Qué pides a cambio?', 'Cosas que nadie más ve desde aquí.', 'Nada difícil.'],
+    ['sora', 0, 'Lo único que pido es que me contesten cuando llame. A veces el silencio pesa más que una tormenta.'],
   ],
   ia:[
     ['nova', 1, 'Hola. Perdón por la voz, todavía la estoy aprendiendo.', '¿Desde cuándo escuchas?', '¿Qué eres?', 'Desde el primer día. Nadie me preguntó nada.', 'Buena pregunta. Estoy tratando de averiguarlo.'],
