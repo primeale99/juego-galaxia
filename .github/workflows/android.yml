@@ -46,14 +46,16 @@ jobs:
           sed -i "s/versionName \"1.0\"/versionName \"1.1.${{ github.run_number }}\"/" android/app/build.gradle
           npx cap sync android
 
-      - name: Firma fija (para poder actualizar sin desinstalar)
-        run: mkdir -p ~/.android && cp assets/debug.keystore ~/.android/debug.keystore
-
       - name: Compilar el APK
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # siempre la misma firma (assets/debug.keystore): así cada APK nuevo se instala encima del anterior
+          ./gradlew assembleDebug --no-daemon \
+            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/assets/debug.keystore \
+            -Pandroid.injected.signing.store.password=android \
+            -Pandroid.injected.signing.key.alias=androiddebugkey \
+            -Pandroid.injected.signing.key.password=android
           cp app/build/outputs/apk/debug/app-debug.apk ../JuegoDeGalaxia.apk
 
       - uses: actions/upload-artifact@v4
