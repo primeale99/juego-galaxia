@@ -90,7 +90,7 @@ const PAQUETES = {
 const tienePaq = k => (save.paquetes || []).includes(k);
 const tienePista = k => (save.pistas || []).includes(k);
 const viajes = () => save.viajes || 0;
-const enMision = k => V && V.m.id >= PAQUETES[k].desde; // los paquetes se abren a lo largo de la campaña
+const enMision = k => V && (V.m.base != null ? V.m.base : V.m.id) >= PAQUETES[k].desde; // los paquetes se abren a lo largo de la campaña
 const equilibrio = k => V && V.s[k] >= 15 && STATS.every(st => st.k === k || (V.s[st.k] >= 6 && V.s[st.k] <= 14));
 
 const BANCO = [

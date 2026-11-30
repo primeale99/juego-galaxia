@@ -176,6 +176,10 @@ function hub(p){
     MISIONES.forEach(m => {
       const hecha = save.misiones.includes(m.id), abierta = m.id === 0 || save.misiones.includes(m.id - 1);
       h += '<button class="mision ' + (hecha ? 'done' : abierta ? '' : 'lock') + '" data-m="' + m.id + '"' + (abierta ? '' : ' disabled') + '><span>' + m.id + ' · ' + m.nombre + '<br><small class="sub">Viaje de ' + m.dura + (save.puntos && save.puntos[m.id] ? ' · continúas desde ' + m.control[save.puntos[m.id].control - 1].n : '') + '</small></span><span>' + (hecha ? '✓' : abierta ? '▶' : '🔒') + '</span></button>';
+      if (hecha) SECUNDARIAS.filter(s => s.base === m.id).forEach(s => {
+        const ok = (save.secundarias || []).includes(s.id);
+        h += '<button class="mision sec' + (ok ? ' done' : '') + '" data-s="' + s.id + '"><span>↳ ' + s.nombre + '<br><small class="sub">Secundaria · ' + s.dura + ' · ' + (ok ? 'completada' : 'Premio: ' + s.premioTxt) + '</small></span><span>' + (ok ? '✓' : '▶') + '</span></button>';
+      });
     });
     h += '</div>';
   }
@@ -224,6 +228,7 @@ function hub(p){
   if (pestana === 'cartas') eventosCartas(v);
   if (pestana === 'memoria') { eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
+  v.querySelectorAll('[data-s]').forEach(b => b.onclick = () => iniciar(SEC_POR_ID[b.dataset.s]));
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
   mostrar('hub');
 }
@@ -321,7 +326,7 @@ function elegirEvento(){
     }
     V.esFinal = true; return m.final;
   }
-  const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / 120));
+  const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / (V.m.cartas || 120)));
   if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
   const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
   const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
@@ -392,7 +397,7 @@ function pintarComodines(){
 function pintarTiempo(){
   const anio = Math.floor(V.sem / 365) + 1, mes = Math.floor((V.sem % 365) / 30.42) + 1;
   $('anio').textContent = 'AÑO ' + anio + ' · MES ' + Math.min(12, mes);
-  $('mision').textContent = 'Día ' + (V.sem + 1) + ' de viaje · Misión ' + V.m.id + ': ' + V.m.nombre;
+  $('mision').textContent = 'Día ' + (V.sem + 1) + ' de viaje · ' + (V.m.sec ? 'Secundaria' : 'Misión ' + V.m.id) + ': ' + V.m.nombre;
   $('destino').textContent = 'Destino: ' + V.m.nombre + ' · viaje de ' + V.m.dura + ' aprox.';
 }
 
@@ -471,9 +476,9 @@ function elegir(lado){
   const antes = {...V.s}, pjEv = V.ev.pj;
   const notas = aplicar(op.fx);
   // Como en Lapse: cada evento son unos pocos días (3 a 9); el tutorial avanza 2 semanas
-  if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / 120 * (0.5 + Math.random())));
+  if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / (V.m.cartas || 120) * (0.5 + Math.random())));
   const base = V.m.dias;
-  const dpe = base / 120; V.objetivo = Math.max(base * 0.75, Math.min(base * 1.5, V.objetivo - dpe * (op.fx.adv || 0) + dpe * (op.fx.ret || 0)));
+  const dpe = base / (V.m.cartas || 120); V.objetivo = Math.max(base * 0.75, Math.min(base * 1.5, V.objetivo - dpe * (op.fx.adv || 0) + dpe * (op.fx.ret || 0)));
   V.prog = V.sem;
   if (V.prog < 0) V.prog = 0;
   V.n++;
@@ -592,6 +597,7 @@ function cerrarViaje(){
 function victoria(){
   const m = V.m;
   cerrarViaje();
+  if (m.sec) { victoriaSecundaria(m); return; }
   const premios = [];
   if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
   else premios.push('🃏 Ya tenías la carta ' + m.carta);
@@ -623,6 +629,27 @@ function victoria(){
     return;
   }
   fin(false, m.id === 11 ? 'EL BORDE DEL SISTEMA' : 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
+}
+function victoriaSecundaria(m){
+  const premios = [], primera = !(save.secundarias || []).includes(m.id), P = m.premio || {};
+  if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
+  if (primera) {
+    save.secundarias = (save.secundarias || []).concat(m.id);
+    if (P.aliado && !save.aliados.includes(P.aliado)) save.aliados.push(P.aliado);
+    if (P.comodin) save.comodines[P.comodin] = COMODINES[P.comodin].fijo ? 1 : (save.comodines[P.comodin] || 0) + 1;
+    if (P.res) Object.entries(P.res).forEach(([k, n]) => save.recursos[k] = (save.recursos[k] || 0) + n);
+    if (P.mapa) save.mapas = (save.mapas || []).concat(P.mapa);
+    if (P.carta && !save.cartas.includes(P.carta)) save.cartas.push(P.carta);
+    if (P.flag) save[P.flag] = true;
+    premios.push('🏆 Premio: ' + m.premioTxt);
+  } else premios.push('Ya habías completado esta misión.');
+  V.frags.forEach(f => premios.push('🧠 Fragmento de memoria ' + f));
+  Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
+  if (save.puntos) delete save.puntos[m.id];
+  save.enRiesgo = false;
+  const orb = pasarOrbitas(V.sem); if (orb) premios.push(orb);
+  guardar();
+  fin(false, 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, '<p class="sub">Misión secundaria completada.</p>');
 }
 function derrota(clave){
   const [titulo, texto] = DERROTAS[clave];

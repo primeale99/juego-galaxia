@@ -243,7 +243,7 @@ function guardarFinal(k){
   save.finalesH = save.finalesH || [];
   const nuevos = [k];
   if (k !== 'reserva' && V.flags.has('rescate') && maraLibre()) nuevos.push('mara');
-  nuevos.forEach(f => { if (!save.finalesH.includes(f)) save.finalesH.push(f); });
+  nuevos.forEach(f => { if (!save.finalesH.includes(f)) save.finalesH.push(f); const L = typeof LEYENDA_DE_FINAL !== 'undefined' && LEYENDA_DE_FINAL[f]; if (L && !save.cartas.includes(L)) save.cartas.push(L); });
   save.ultimoFinal = k; guardar();
 }
 

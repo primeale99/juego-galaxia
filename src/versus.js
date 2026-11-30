@@ -40,7 +40,7 @@ function miMazo(modo){
 }
 function mazoIA(nivelIA, modo){
   const tam = MODOS_VS[modo].mazo;
-  const fuertes = barajar(Object.keys(CARTAS).filter(k => usableEnMazo(k) && !CARTAS[k].basica));
+  const fuertes = barajar(Object.keys(CARTAS).filter(k => usableEnMazo(k) && !CARTAS[k].basica && (!CARTAS[k].legend || nivelIA >= 5)));
   const m = [];
   fuertes.slice(0, Math.min(tam - 4, 4 + nivelIA * 5)).forEach(n => { m.push(n); if (nivelIA >= 3 && m.length < tam && Math.random() < 0.4) m.push(n); });
   while (m.length < tam) m.push(BASICAS[Math.floor(Math.random() * BASICAS.length)]);
@@ -99,6 +99,7 @@ function planetaNuevo(g, s, n, pot = 0){
   const P = g.p[s], c = CARTAS[n], st = statsPlaneta(n);
   const x = {c:n, atk:st.atk + pot + (P.estrella.n === 'Gigante Azul' && c.elem === 'fuego' ? 1 : 0), vida:st.vida + pot, max:st.vida + pot, listo:false, lv:pot + 1, hab:(c.hab || []).slice(), ataques:0};
   x.escudo = tiene(x, 'escudo');
+  if (mesaDe(g, s, 'Estación Génesis')) { x.atk++; x.vida++; x.max++; }
   if (tiene(x, 'rapido') || mesaDe(g, s, 'Faro de la Aurora')) { x.listo = true; x.ataques = tiene(x, 'doble') ? 2 : 1; }
   return x;
 }
@@ -107,6 +108,7 @@ function empezarTurno(g){
   P.maxE = Math.min(VS_MAX_ENERGIA, P.maxE + 1);
   P.energia = P.maxE + (g.n < 2 && P.estrella.n === 'El Sol' ? 1 : 0) + (g.n === 1 ? 1 : 0); // el que empieza segundo recibe 1 de energía extra
   P.campo.forEach(x => { x.listo = !x.aturdido; x.ataques = x.listo ? (tiene(x, 'doble') ? 2 : 1) : 0; x.aturdido = false; if (CARTAS[x.c].crece) { x.atk++; x.vida++; x.max++; } });
+  if (mesaDe(g, s, 'Amanecer')) { P.estrella.vida = Math.min(P.estrella.max, P.estrella.vida + 2); P.campo.forEach(x => { x.vida = Math.min(x.max, x.vida + 1); }); }
   if (mesaDe(g, s, 'Zona Habitable')) P.estrella.vida = Math.min(P.estrella.max, P.estrella.vida + 2);
   if (P.estrella.n === 'Estrella de Neutrones') g.p[1 - s].estrella.vida -= 1;
   robar(g, s);
@@ -203,6 +205,9 @@ function jugarFenomeno(g, s, n, obj, pot){
     'Onda Gravitacional': () => { const y = R.campo.splice(obj.i, 1)[0]; if (R.mano.length < VS_MAX_MANO && !CARTAS[y.c].token) R.mano.push(y.c); },
     'Rayos Gamma': () => g.p.forEach(Q => Q.campo.forEach(x => { if (x.vida <= 3 + pot) x.vida = 0; })),
     'Cúmulo Estelar': () => P.campo.forEach(x => { x.atk += 1 + pot; x.vida += 1 + pot; x.max += 1 + pot; }),
+    'El Precio': () => { R.campo.forEach(x => { x.vida = 0; }); P.estrella.vida -= 5; },
+    'Recuerdas Todo': () => { robar(g, s, 3); P.campo.forEach(x => { x.atk += 2 + pot; x.vida += 2 + pot; x.max += 2 + pot; }); },
+    'La Llave': () => { if (!R.campo.length) return; const f = R.campo.reduce((a, b) => b.atk + b.vida > a.atk + a.vida ? b : a); f.vida = 0; R.campo.forEach(x => { if (x !== f) x.aturdido = true; }); },
     'Agujero de Gusano': () => P.campo.forEach(x => { if (!x.aturdido) { x.listo = true; x.ataques = tiene(x, 'doble') ? 2 : 1; } }),
   };
   if (F[n]) F[n]();
@@ -274,7 +279,7 @@ function turnoIA(g, s, dif = 2){
     if (dif === 1 && Math.random() < 0.3) { x.listo = false; x.ataques = 0; continue; }
     let obj = null;
     const amenaza = R.campo.reduce((t, y) => t + atkDe(g, 1 - s, y) * (tiene(y, 'doble') ? 2 : 1), 0);
-    const carrera = dif === 3 && amenaza < P.estrella.vida - 4; // difícil: si no corre peligro, va por la estrella
+    const carrera = dif >= 3 && amenaza < P.estrella.vida - 4; // difícil: si no corre peligro, va por la estrella
     if (!prot.length && (dif === 1 ? Math.random() < 0.5 : (golpeTotal() >= R.estrella.vida || !R.campo.length || carrera || dif === 2 && Math.random() < 0.4))) obj = {lado:'rival', i:-1};
     if (!obj) {
       const posibles = prot.length ? prot : R.campo.map((y, j) => j);
@@ -290,7 +295,7 @@ function turnoIA(g, s, dif = 2){
           if (v > mejorV) { mejorV = v; mejor = j; }
         });
         if (mejorV < 0 && !prot.length) obj = {lado:'rival', i:-1};
-        else if (mejorV < -2 && dif === 3) { x.listo = false; x.ataques = 0; continue; }
+        else if (mejorV < -2 && dif >= 3) { x.listo = false; x.ataques = 0; continue; }
         else obj = {lado:'rival', i:mejor};
       }
     }
@@ -404,6 +409,8 @@ function finVersus(){
     premio = ' Ganaste ' + polvo + ' Polvo estelar.';
     const nueva = cartaPremio(VS.modo === 'ia' ? 0.45 + 0.15 * (VS.dif || 2) : 0.6);
     if (nueva) premio += ' ¡Y una carta nueva: ' + nueva + '!';
+    const r = VS.rival;
+    if (VS.modo === 'ia' && r && r.premio && !save.cartas.includes(r.premio)) { save.cartas.push(r.premio); premio += ' ¡Venciste a un jefe! Carta legendaria: ' + r.premio + '.'; }
     if (VS.modo === 'ia') hablaIA('pierde');
   } else if (VS.modo === 'ia') hablaIA('gana');
   save.duelosVs = (save.duelosVs || 0) + 1;
@@ -460,8 +467,10 @@ const RIVALES_IA = [
 ];
 function vsContraIA(k){
   const r = RIVALES_IA[k], modo = modoVs();
+  if (r.req && !r.req()) { toast('🔒 ' + r.pista, 3000); return; }
   const nivIA = {}; Object.keys(CARTAS).forEach(c => nivIA[c] = r.jefe ? NIVEL_MAX : Math.min(NIVEL_MAX, r.dif));
   G = nuevoDuelo(nuevoJugador(save.nombre, 'El Sol', miMazo(modo), save.niveles || {}, modo), nuevoJugador(r.n, r.e, mazoIA(r.dif + (r.jefe ? 1 : 0), modo), r.dif >= 2 ? nivIA : {}, modo), modo);
+  if (r.vidaExtra) { G.p[1].estrella.vida += r.vidaExtra; G.p[1].estrella.max += r.vidaExtra; }
   VS = {modo:'ia', yo:0, sel:null, dif:r.dif, rival:r, chat:[]};
   mostrar('versus'); pintarVersus();
   setTimeout(() => hablaIA('reaccion'), 1200);
@@ -532,7 +541,7 @@ function vistaVersus(){
   const mv = mazoValido(), total = PREMIOS_VS.length, tengo = PREMIOS_VS.filter(n => save.cartas.includes(n)).length;
   h += '<div><h2>MI MAZO</h2><button class="mision" id="vsMazo"><span>Armar mi mazo<br><small class="sub">' + (mv.length ? mv.length + '/' + MAZO_TAM + ' cartas elegidas' + (mv.length < MAZO_TAM ? ' (se completa solo)' : '') : 'Automático: tus cartas + básicas') + '</small></span><span>✎</span></button>';
   h += '<button class="mision" id="vsSobre"' + ((save.recursos['Polvo estelar'] || 0) >= 4 && tengo < total ? '' : ' disabled') + '><span>' + ico('Polvo estelar') + 'Abrir un Sobre Estelar<br><small class="sub">4 Polvo estelar · 2 cartas al azar · Cartas de Versus: ' + tengo + '/' + total + '</small></span><span>🎴</span></button></div>';
-  h += '<div><h2>CONTRA LA IA</h2>' + RIVALES_IA.map((r, i) => '<button class="mision rival" data-ia="' + i + '"><span class="rv-ret">' + retrato(r.pj) + '</span><span>' + r.n + '<br><small class="sub">' + DIFICULTAD[r.dif] + (r.jefe ? ' · JEFE' : '') + ' · ' + r.d + '</small></span><span>▶</span></button>').join('') + '</div>';
+  h += '<div><h2>CONTRA LA IA</h2>' + RIVALES_IA.map((r, i) => { const ab = !r.req || r.req(); return '<button class="mision rival' + (ab ? '' : ' lock') + '" data-ia="' + i + '"><span class="rv-ret">' + retrato(r.pj) + '</span><span>' + (ab ? r.n : '???') + '<br><small class="sub">' + (ab ? DIFICULTAD[r.dif] + (r.jefe && r.dif < 4 ? ' · JEFE' : '') + ' · ' + r.d + (r.premio ? (save.cartas.includes(r.premio) ? ' · ✓ ' : ' · Premio: ') + r.premio : '') : r.pista) + '</small></span><span>' + (ab ? '▶' : '🔒') + '</span></button>'; }).join('') + '</div>';
   h += '<div class="sub">Duelos ganados: ' + (save.victoriasVs || 0) + ' de ' + (save.duelosVs || 0) + '</div>';
   return h;
 }

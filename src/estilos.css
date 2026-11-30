@@ -281,3 +281,4 @@
   .portada-esc img{width:min(260px,70vw);height:min(260px,70vw);object-fit:cover;border-radius:12px}
   .portada-esc strong{color:var(--light);letter-spacing:5px;font-size:18px;text-align:center}
   #versus{background-size:cover;background-position:center;background-attachment:local}
+  .mision.sec{margin-left:18px;width:calc(100% - 18px);font-size:13px;opacity:.95;border-left:2px solid var(--accent)}

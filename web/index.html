@@ -288,6 +288,7 @@
   .portada-esc img{width:min(260px,70vw);height:min(260px,70vw);object-fit:cover;border-radius:12px}
   .portada-esc strong{color:var(--light);letter-spacing:5px;font-size:18px;text-align:center}
   #versus{background-size:cover;background-position:center;background-attachment:local}
+  .mision.sec{margin-left:18px;width:calc(100% - 18px);font-size:13px;opacity:.95;border-left:2px solid var(--accent)}
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -418,7 +419,7 @@ const PAQUETES = {
 const tienePaq = k => (save.paquetes || []).includes(k);
 const tienePista = k => (save.pistas || []).includes(k);
 const viajes = () => save.viajes || 0;
-const enMision = k => V && V.m.id >= PAQUETES[k].desde; // los paquetes se abren a lo largo de la campaña
+const enMision = k => V && (V.m.base != null ? V.m.base : V.m.id) >= PAQUETES[k].desde; // los paquetes se abren a lo largo de la campaña
 const equilibrio = k => V && V.s[k] >= 15 && STATS.every(st => st.k === k || (V.s[st.k] >= 6 && V.s[st.k] <= 14));
 
 const BANCO = [
@@ -2288,7 +2289,7 @@ function guardarFinal(k){
   save.finalesH = save.finalesH || [];
   const nuevos = [k];
   if (k !== 'reserva' && V.flags.has('rescate') && maraLibre()) nuevos.push('mara');
-  nuevos.forEach(f => { if (!save.finalesH.includes(f)) save.finalesH.push(f); });
+  nuevos.forEach(f => { if (!save.finalesH.includes(f)) save.finalesH.push(f); const L = typeof LEYENDA_DE_FINAL !== 'undefined' && LEYENDA_DE_FINAL[f]; if (L && !save.cartas.includes(L)) save.cartas.push(L); });
   save.ultimoFinal = k; guardar();
 }
 
@@ -2328,6 +2329,227 @@ MISIONES[9].fijos.forEach(f => { if (f.pj === 'mara' && [f.a, f.b].some(o => o.f
 MISIONES[11].fijos.forEach(f => {
   if (f.pj === 'exodo' || f.pj === 'kael' || (f.pj === 'mara' && [f.a, f.b].some(o => o.fx && o.fx.flag === 'rescate')) || (f.pj === 'tomas' && [f.a, f.b].some(o => o.fx && o.fx.flag === 'llave'))) f.cond = () => false;
   if (f.pj === 'nova' && f.a.l === 'Confiar en NOVA') f.cond = () => false;
+});
+
+/* ================== MISIONES SECUNDARIAS ==================
+   Viajes cortos y opcionales a las lunas y rincones del sistema. Se abren al completar
+   la misión de su planeta. Cada una tiene su historia, su escena de llegada y su premio.
+   Cuatro guardan fragmentos de memoria: el final secreto exige explorarlas. */
+Object.assign(FRAGMENTOS, {
+  21:'En la base abandonada de Fobos hay una credencial de Helios con tu foto. El cargo dice: "Arquitecto principal".',
+  22:'El registro de la antena de Ío: tu llave abrió esta puerta muchas veces, mucho antes del cielo rojo.',
+  23:'Entre las naves muertas de Calisto hay una cápsula vacía con tu nombre. Nunca subiste a ella.',
+  24:'En los acantilados de Miranda, un mensaje con tu voz: "Si estás oyendo esto, ya no recuerdas. Bien. Era la única forma."',
+});
+FINALES_H.recuerdas.pista = 'Secreto: llega a Génesis con todos los fragmentos de memoria. Algunos están en las misiones secundarias.';
+
+const SEC = (o) => ({control:[], cartas:40, logros:[], sec:true, final:{pj:'ada', t:'Misión cumplida. Volvamos a la ruta principal.', a:{l:'Volver', fx:{mor:1}}, b:{l:'Una última mirada', fx:{mor:1}}}, ...o});
+const SECUNDARIAS = [
+ SEC({id:'s_fobos', base:5, nombre:'Fobos', dias:120, dura:'4 meses', carta:'Fobos', premio:{frag:21}, premioTxt:'Fragmento de memoria',
+  intro:'Fobos cae hacia Marte un poco cada año. Antes de que se rompa, alguien quiere saber qué guardaba Helios ahí.',
+  fijos:[
+   {pj:'nico', t:'Fobos es tan chiquito que si salto muy fuerte, salgo volando al espacio.', a:{l:'"No lo intentes"', fx:{mor:1}}, b:{l:'"Atado a un cable, sí"', fx:{mor:2, oxi:-1}}},
+   {pj:'kael', t:'La Flota nunca entró a esa base. Dicen que las puertas reconocen a quien entra.', a:{l:'"Iremos igual"', fx:{mor:-1}}, b:{l:'"¿Reconocen cómo?"', fx:{nota:'Kael no lo sabe. Nadie volvió para contarlo.'}}},
+   {pj:'bruno', t:'El suelo está lleno de grietas. Marte lo está tirando hacia abajo.', a:{l:'Aterrizar con cuidado', fx:{ret:1}}, b:{l:'Aterrizar rápido', fx:{cas:-2, adv:1}}},
+   {pj:'ivan', t:'Hay energía en la base. Alguien la dejó encendida todo este tiempo.', a:{l:'Robarla para la nave', fx:{com:2, res:{'Energía':2}}}, b:{l:'No tocar nada', fx:{}}},
+   {pj:'tomas', t:'El aire de la base es viejo, pero respirable. Huele a desinfectante.', a:{l:'Usar los trajes igual', fx:{oxi:-1}}, b:{l:'Quitarse los cascos', fx:{oxi:1, chance:[[0.3,{mor:-2, nota:'Dos tripulantes se marearon.'}]]}}},
+   {pj:'kiro', t:'Hay cajas de suministros de Helios. Con el logo y todo.', a:{l:'Llevárnoslas', fx:{pla:2, res:{Metal:2}}}, b:{l:'Podrían estar rastreadas', fx:{}}},
+  ]}),
+ SEC({id:'s_deimos', base:5, nombre:'Deimos', dias:90, dura:'3 meses', carta:'Deimos', premio:{aliado:'Desertores de la Flota'}, premioTxt:'Aliados: los Desertores de la Flota',
+  intro:'En Deimos se esconden los soldados que abandonaron a Kael. Kael no debe enterarse de que fuiste.',
+  fijos:[
+   {pj:'nico', t:'Deimos es tan pequeña que desde ahí Marte parece una pared roja.', a:{l:'Mirarla', fx:{mor:1}}, b:{l:'Seguir', fx:{}}},
+   {pj:'kiro', t:'Si Kael se entera de que hablamos con desertores, se acabó la amistad con Marte.', a:{l:'"Que no se entere"', fx:{mor:-1}}, b:{l:'"Le diremos la verdad después"', fx:{mor:1}}},
+   {pj:'bruno', t:'Los desertores tienen la nave rota. Nos piden piezas.', a:{l:'Dárselas', fx:{cas:-2, mor:2}}, b:{l:'Venderlas', fx:{pla:2}}},
+   {pj:'tomas', t:'Hay heridos entre ellos. Algunos no ven a un médico hace años.', a:{l:'Curarlos', fx:{oxi:-2, mor:2}}, b:{l:'No podemos con todos', fx:{mor:-2}}},
+   {pj:'ada', t:'Uno de ellos dice que se fue porque Kael lo obligó a dejar a su familia en la Tierra.', a:{l:'Escucharlo', fx:{mor:1}}, b:{l:'"Todos dejamos a alguien"', fx:{mor:-1}}},
+   {pj:'mara', t:'Conocen rutas secretas alrededor de Marte. Podrían enseñarnos.', a:{l:'Aprenderlas', fx:{ret:1, adv:1}}, b:{l:'Ya tenemos mapas', fx:{}}},
+  ]}),
+ SEC({id:'s_olimpo', base:5, nombre:'Monte Olimpo', dias:120, dura:'4 meses', carta:'Escuadrón de Kael', premio:{comodin:'pacto'}, premioTxt:'Comodín Pacto de la Tripulación',
+  intro:'Kael te invita a subir el volcán más alto del sistema. Dice que desde arriba se piensa mejor.',
+  fijos:[
+   {pj:'kael', t:'Veintidós kilómetros de subida. Mis soldados lo hacen en una semana. ¿Y ustedes?', a:{l:'"En menos"', fx:{adv:1, oxi:-2}}, b:{l:'"A nuestro ritmo"', fx:{ret:1}}},
+   {pj:'tomas', t:'El aire es tan fino que algunos se marean al caminar.', a:{l:'Descansar seguido', fx:{ret:1, oxi:-1}}, b:{l:'Seguir subiendo', fx:{mor:-1, oxi:-1}}},
+   {pj:'rosa', t:'Hice sopa para todos, la de los domingos. En el volcán sabe distinto.', a:{l:'Compartirla con los soldados', fx:{mor:3}}, b:{l:'Solo para la tripulación', fx:{mor:1}}},
+   {pj:'kael', t:'Mi padre decía que el que llega primero a la cima es el que menos miró el camino.', a:{l:'"Tenía razón"', fx:{mor:1}}, b:{l:'"Yo prefiero llegar"', fx:{adv:1}}},
+   {pj:'bruno', t:'Una tormenta de polvo viene subiendo por la ladera.', a:{l:'Refugiarse en una cueva', fx:{ret:1}}, b:{l:'Subir más rápido', fx:{chance:[[0.5,{cas:-2, nota:'La tormenta los alcanzó a mitad de camino.'}],[0.5,{adv:1}]]}}},
+   {pj:'ada', t:'Los soldados y la tripulación ya cantan las mismas canciones.', a:{l:'Cantar con ellos', fx:{mor:2}}, b:{l:'Dejarlos', fx:{mor:1}}},
+  ]}),
+ SEC({id:'s_vesta', base:6, nombre:'Vesta', dias:150, dura:'5 meses', carta:'Vesta', premio:{comodin:'caja'}, premioTxt:'Comodín Caja Secreta',
+  intro:'La mina más grande de los Mineros Libres está en Vesta. Dusty dice que guarda un secreto que no le cuenta a nadie.',
+  fijos:[
+   {pj:'dusty', t:'Bienvenidos a Vesta. Aquí trabajamos de noche, que es casi siempre.', a:{l:'"Muéstranos la mina"', fx:{ret:1}}, b:{l:'"¿Cuál es el secreto?"', fx:{nota:'Dusty se ríe. "Paciencia, Comandante."'}}},
+   {pj:'kiro', t:'Los mineros venden metal a mitad de precio si les ayudamos a sacarlo.', a:{l:'Ayudar', fx:{ret:1, res:{Metal:3}, pla:-1}}, b:{l:'Solo mirar', fx:{}}},
+   {pj:'bruno', t:'Un túnel se derrumbó. Hay mineros atrapados del otro lado.', a:{l:'Rescatarlos', fx:{cas:-2, mor:3}}, b:{l:'Esperar a los mineros', fx:{mor:-2, ret:1}}},
+   {pj:'elena', t:'Las rocas de Vesta tienen pedazos de otros planetas. Es un museo del sistema.', a:{l:'Tomar muestras', fx:{res:{'Datos estelares':2}}}, b:{l:'No hay tiempo', fx:{}}},
+   {pj:'dusty', t:'Ya, se los cuento: debajo de la mina guardamos todo lo que ganamos. Para cuando la Tierra vuelva.', a:{l:'"Es un buen plan"', fx:{mor:2}}, b:{l:'"¿Y si alguien lo roba?"', fx:{nota:'"Para eso están ustedes", dice Dusty.'}}},
+   {pj:'ivan', t:'La gravedad de Vesta es tan baja que las herramientas flotan si las sueltas.', a:{l:'Atarlas', fx:{ret:1}}, b:{l:'Tener cuidado', fx:{chance:[[0.4,{pla:-1, nota:'Se fueron flotando dos llaves inglesas.'}]]}}},
+  ]}),
+ SEC({id:'s_halley', base:6, nombre:'Cometa Halley', dias:180, dura:'6 meses', carta:'Cometa Halley', premio:{res:{Hielo:10}}, premioTxt:'10 de Hielo antiguo',
+  intro:'El Cometa Halley pasa cerca. Su hielo es más viejo que la Tierra, y la Tierra lo va a necesitar.',
+  fijos:[
+   {pj:'nico', t:'Perseguir un cometa es como perseguir un tren que no frena nunca.', a:{l:'Ir a toda velocidad', fx:{com:-2, adv:1}}, b:{l:'Calcular la ruta', fx:{ret:1}}},
+   {pj:'lira', t:'La cola del cometa nos llena los filtros de polvo.', a:{l:'Limpiarlos', fx:{ret:1, oxi:1}}, b:{l:'Seguir así', fx:{oxi:-2}}},
+   {pj:'elena', t:'Este hielo tiene agua de cuando nació el Sistema Solar. Es lo más antiguo que vamos a tocar.', a:{l:'Guardar una muestra', fx:{res:{'Datos estelares':1}, mor:1}}, b:{l:'Todo para la Tierra', fx:{res:{Hielo:2}}}},
+   {pj:'bruno', t:'Para cargar el hielo hay que anclar la nave al cometa.', a:{l:'Anclarla', fx:{cas:-2}}, b:{l:'Usar el brazo largo', fx:{ret:1}}},
+   {pj:'rosa', t:'¡Hice helado con hielo de cometa! Bueno, más o menos helado.', a:{l:'Probarlo', fx:{mor:2}}, b:{l:'"¿Es seguro?"', fx:{nota:'Rosa se ofende un poco.', mor:-1}}},
+   {pj:'ada', t:'Mi abuela vio este cometa cuando era niña. Pasa cada 76 años.', a:{l:'"Ahora lo viste tú"', fx:{mor:2}}, b:{l:'Seguir trabajando', fx:{}}},
+  ]}),
+ SEC({id:'s_io', base:7, nombre:'Ío', dias:150, dura:'5 meses', carta:'Ío', premio:{frag:22}, premioTxt:'Fragmento de memoria',
+  intro:'La antena de Helios en Ío sigue transmitiendo. Esta vez vas a entrar a la sala de control.',
+  fijos:[
+   {pj:'yun', t:'Cuatrocientos volcanes activos. Elige bien dónde pisamos.', a:{l:'Ir por el borde', fx:{ret:1}}, b:{l:'Ir por el centro', fx:{chance:[[0.4,{cas:-3, nota:'Un río de azufre les cortó el paso.'}]], adv:1}}},
+   {pj:'tomas', t:'El azufre nos irrita los ojos y la garganta.', a:{l:'Máscaras', fx:{oxi:-1}}, b:{l:'Aguantar', fx:{mor:-1}}},
+   {pj:'ivan', t:'La puerta de la sala de control tiene la misma ranura que tu llave.', a:{l:'Usar la llave', fx:{nota:'La puerta se abre sin hacer ruido. Como si te esperara.'}}, b:{l:'Forzarla', fx:{ret:1, cas:-1}}},
+   {pj:'nova', t:'Hay registros de acceso de muchos años. Los puedo leer… si me dejas.', a:{l:'"Léelos"', fx:{nova:1}}, b:{l:'"Mejor no"', fx:{}}, cond:() => tienePaq('ia') && save.novaDestino !== 'traidora'},
+   {pj:'yun', t:'La tierra tiembla. Uno de los volcanes va a despertar.', a:{l:'Salir ya', fx:{adv:1}}, b:{l:'Terminar de copiar los datos', fx:{chance:[[0.5,{cas:-2}]], res:{'Datos estelares':3}}}},
+   {pj:'kiro', t:'El azufre de Ío vale mucho en las colonias.', a:{l:'Cargar', fx:{pla:2, cas:-1}}, b:{l:'No', fx:{}}},
+  ]}),
+ SEC({id:'s_europa', base:7, nombre:'Europa', dias:180, dura:'6 meses', carta:'Europa', premio:{res:{'Bioenergía':8}}, premioTxt:'8 de Bioenergía',
+  intro:'Algo vive bajo el hielo de Europa. Elena quiere saber qué.',
+  fijos:[
+   {pj:'elena', t:'Bajo veinte kilómetros de hielo hay un océano. Más agua que en toda la Tierra.', a:{l:'Perforar', fx:{ret:2}}, b:{l:'Buscar una grieta', fx:{ret:1, chance:[[0.5,{adv:1, nota:'Encontraron una grieta natural.'}]]}}},
+   {pj:'bruno', t:'El taladro se congela cada pocas horas.', a:{l:'Calentarlo', fx:{com:-2}}, b:{l:'Turnos cortos', fx:{mor:-1, ret:1}}},
+   {pj:'elena', t:'¡La sonda ve luces allá abajo! Pequeñas. Se mueven.', a:{l:'Acercarse', fx:{mor:2}}, b:{l:'Observar de lejos', fx:{res:{'Datos estelares':2}}}},
+   {pj:'xel', t:'Ellos estaban aquí antes que nosotros. Antes que todos. No los molesten mucho.', a:{l:'"No lo haremos"', fx:{mor:1}}, b:{l:'"¿Los conoces?"', fx:{nota:'Xel solo dice: "Cantan muy bajito."'}}, cond:() => tienePaq('visitante')},
+   {pj:'tomas', t:'Si es vida de verdad, no la podemos traer a la nave. Podría enfermarnos. O nosotros a ella.', a:{l:'Dejarla en paz', fx:{mor:1}}, b:{l:'Una muestra pequeña', fx:{res:{'Bioenergía':2}, chance:[[0.3,{oxi:-2, nota:'Los filtros se llenaron de algo verde.'}]]}}},
+   {pj:'ada', t:'La tripulación está emocionada. No estamos solos en el sistema.', a:{l:'Celebrar', fx:{mor:2, oxi:-1}}, b:{l:'Seguir trabajando', fx:{}}},
+  ]}),
+ SEC({id:'s_ganimedes', base:7, nombre:'Ganímedes', dias:150, dura:'5 meses', carta:'Ganímedes', premio:{mapa:8}, premioTxt:'Mapa de Saturno: esa misión dura menos',
+  intro:'Ganímedes es la luna más grande del sistema. Ahí viven los cartógrafos que dibujan el camino a todas partes.',
+  fijos:[
+   {pj:'yun', t:'El gremio tiene una ciudad bajo el hielo. Toda hecha de mapas.', a:{l:'Visitarla', fx:{ret:1, mor:1}}, b:{l:'Solo lo necesario', fx:{}}},
+   {pj:'tavi', t:'¿Quieren un mapa de Saturno? Nada es gratis, Comandante.', a:{l:'Pagar', fx:{pla:-2}}, b:{l:'Ofrecer nuestros datos', fx:{nota:'Tavi acepta tus datos con una sonrisa.'}}, cond:() => tienePaq('cartografos')},
+   {pj:'nico', t:'Ganímedes tiene campo magnético propio. La brújula por fin funciona.', a:{l:'Calibrar todo', fx:{ret:1}}, b:{l:'Seguir', fx:{}}},
+   {pj:'mara', t:'Los cartógrafos dibujan a mano. Son mejores que mis pantallas.', a:{l:'"Aprende de ellos"', fx:{ret:1, mor:1}}, b:{l:'"Tus pantallas sirven"', fx:{}}},
+   {pj:'kiro', t:'Los cartógrafos venden mapas de rutas comerciales.', a:{l:'Comprar uno', fx:{pla:-2, adv:1}}, b:{l:'No', fx:{}}},
+   {pj:'rosa', t:'En la ciudad de hielo cocinan con algas del océano. Me dieron la receta.', a:{l:'Probarla esta noche', fx:{mor:2}}, b:{l:'Guardarla', fx:{}}},
+  ]}),
+ SEC({id:'s_calisto', base:7, nombre:'Calisto', dias:150, dura:'5 meses', carta:'Calisto', premio:{frag:23}, premioTxt:'Fragmento de memoria',
+  intro:'Calisto es un cementerio: ahí quedaron las naves de la evacuación que nunca llegaron a ningún lado.',
+  fijos:[
+   {pj:'nico', t:'Cientos de naves. Todas quietas. Todas con las luces apagadas.', a:{l:'Pasar despacio', fx:{mor:-1, ret:1}}, b:{l:'No mirar', fx:{mor:-1}}},
+   {pj:'bruno', t:'Estas naves tienen piezas que nos sirven. Pero eran de alguien.', a:{l:'Tomarlas', fx:{cas:2, mor:-1}}, b:{l:'Dejarlas', fx:{mor:1}}},
+   {pj:'tomas', t:'En una de las naves hay un diario. Una madre escribía cada día a su hijo.', a:{l:'Leerlo', fx:{mor:-2}}, b:{l:'Guardarlo sin leer', fx:{mor:1}}},
+   {pj:'ada', t:'La tripulación quiere hacer una ceremonia por los que no llegaron.', a:{l:'Hacerla', fx:{ret:1, mor:2}}, b:{l:'No hay tiempo', fx:{mor:-2}}},
+   {pj:'fantasma', t:'Una de las naves se enciende sola cuando te acercas. Solo una.', a:{l:'Entrar', fx:{nota:'Adentro hay una cápsula, preparada para alguien.'}}, b:{l:'Alejarse', fx:{mor:-1}}},
+   {pj:'kiro', t:'Los mineros pagarían bien por el metal de estas naves.', a:{l:'Venderlo', fx:{pla:3, mor:-1}}, b:{l:'"Esto no se vende"', fx:{mor:1}}},
+  ]}),
+ SEC({id:'s_titan', base:8, nombre:'Titán', dias:210, dura:'7 meses', carta:'Titán', premio:{res:{Gas:10}}, premioTxt:'10 de Gas',
+  intro:'Titán tiene lagos de metano y una ciudad de los Elegidos. Puedes entrar sin que te reconozcan… o no.',
+  fijos:[
+   {pj:'nico', t:'Llueve metano. Los lagos brillan naranjas.', a:{l:'Aterrizar en la orilla', fx:{ret:1}}, b:{l:'Flotar sobre el lago', fx:{com:-1, adv:1}}},
+   {pj:'sato', t:'Conozco esta ciudad. Si me ven, me reconocen.', a:{l:'"Quédate en la nave"', fx:{}}, b:{l:'"Ven disfrazado"', fx:{chance:[[0.4,{mor:-2, nota:'Alguien miró a Sato demasiado tiempo.'}]], res:{'Datos estelares':2}}}, cond:() => tienePaq('elegidos')},
+   {pj:'kiro', t:'Los Elegidos venden comida de verdad. Fruta. Carne. A precios absurdos.', a:{l:'Comprar un poco', fx:{pla:-3, mor:3}}, b:{l:'No', fx:{}}},
+   {pj:'ada', t:'En la plaza hay una estatua de Helios. La gente le deja flores.', a:{l:'Mirar en silencio', fx:{mor:-1}}, b:{l:'Seguir', fx:{}}},
+   {pj:'lira', t:'El metano de los lagos sirve de combustible. Hay de sobra.', a:{l:'Cargar', fx:{com:3, ret:1}}, b:{l:'No llamar la atención', fx:{}}},
+   {pj:'agente', t:'Un agente de Helios pide sus papeles, Comandante.', a:{l:'Mentir', fx:{chance:[[0.5,{nota:'Te creyó.'}],[0.5,{cas:-2, nota:'No te creyó. Salieron corriendo.'}]]}}, b:{l:'Pagar para que mire a otro lado', fx:{pla:-2}}},
+  ]}),
+ SEC({id:'s_encelado', base:8, nombre:'Encélado', dias:180, dura:'6 meses', carta:'Encélado', premio:{comodin:'invernadero'}, premioTxt:'Comodín Invernadero',
+  intro:'Los géiseres de Encélado tiran agua limpia al espacio. La mejor agua para la Tierra.',
+  fijos:[
+   {pj:'elena', t:'Cada géiser sale disparado a cientos de kilómetros. Si los atravesamos, cargamos agua gratis.', a:{l:'Atravesarlos', fx:{oxi:2, cas:-2}}, b:{l:'Esperar en el borde', fx:{ret:1, oxi:1}}},
+   {pj:'bruno', t:'El hielo se pega al casco. La nave pesa el doble.', a:{l:'Calentar el casco', fx:{com:-2}}, b:{l:'Raspar a mano', fx:{mor:-1, ret:1}}},
+   {pj:'rosa', t:'Agua fresca de verdad. ¡Esta noche hay baño caliente para todos!', a:{l:'¡Sí!', fx:{mor:3, com:-1}}, b:{l:'Guardar el agua', fx:{oxi:1}}},
+   {pj:'ines', t:'Con esta agua mis semillas podrían germinar. Al fin.', a:{l:'Darle agua', fx:{oxi:-1, res:{'Bioenergía':3}}}, b:{l:'Después', fx:{}}, cond:() => tienePaq('arca')},
+   {pj:'nico', t:'¡Un géiser va a estallar justo debajo de nosotros!', a:{l:'Subir', fx:{com:-1}}, b:{l:'Dejarse llevar', fx:{chance:[[0.5,{adv:2, nota:'El géiser los empujó como un cohete.'}],[0.5,{cas:-3}]]}}},
+   {pj:'tomas', t:'La tripulación está más sana desde que hay agua limpia.', a:{l:'Más raciones de agua', fx:{mor:2, oxi:-1}}, b:{l:'Mantener las raciones', fx:{}}},
+  ]}),
+ SEC({id:'s_miranda', base:9, nombre:'Miranda', dias:210, dura:'7 meses', carta:'Miranda', premio:{frag:24}, premioTxt:'Fragmento de memoria',
+  intro:'Miranda tiene acantilados de veinte kilómetros. Ahí alguien escondió mensajes que nadie debía encontrar.',
+  fijos:[
+   {pj:'mara', t:'Yo escondía mis mensajes para Helios en estos acantilados. Hay más. Algunos no son míos.', a:{l:'"Muéstranos"', fx:{ret:1}}, b:{l:'"¿De quién son?"', fx:{nota:'Mara no lo sabe. Pero tienen tu letra.'}}, cond:() => maraLibre()},
+   {pj:'nico', t:'Un acantilado de veinte kilómetros. Si algo cae, tarda diez minutos en llegar abajo.', a:{l:'Bajar con cuerdas', fx:{ret:1, oxi:-1}}, b:{l:'Bajar con la nave', fx:{com:-2}}},
+   {pj:'yun', t:'Encontré una cápsula de mensajes congelada en la roca.', a:{l:'Sacarla con cuidado', fx:{ret:1}}, b:{l:'Romper el hielo', fx:{chance:[[0.4,{nota:'La cápsula se dañó un poco.'}]]}}},
+   {pj:'bruno', t:'La roca de Miranda parece pegada a pedazos, como un rompecabezas mal armado.', a:{l:'Estudiarla', fx:{res:{'Datos estelares':2}}}, b:{l:'Seguir', fx:{}}},
+   {pj:'ada', t:'La tripulación pregunta qué buscamos aquí, Comandante.', a:{l:'"La verdad sobre mí"', fx:{mor:1}}, b:{l:'"No lo sé todavía"', fx:{mor:-1}}},
+   {pj:'ivan', t:'La cápsula tiene una grabación. Es tu voz otra vez.', a:{l:'Escucharla a solas', fx:{mor:-1}}, b:{l:'Escucharla con todos', fx:{mor:1}}},
+  ]}),
+ SEC({id:'s_triton', base:10, nombre:'Tritón', dias:240, dura:'8 meses', carta:'Tritón', premio:{flag:'tritonVisto'}, premioTxt:'Sabes dónde está la copia de ÉXODO',
+  intro:'Tritón gira al revés. NOVA cree que ÉXODO esconde algo ahí.',
+  fijos:[
+   {pj:'nico', t:'Tritón gira al revés de todas las lunas. Me da escalofríos.', a:{l:'"A mí también"', fx:{mor:-1}}, b:{l:'"Es solo una luna"', fx:{}}},
+   {pj:'ivan', t:'Hay una señal roja bajo el hielo. Late como un corazón.', a:{l:'Seguirla', fx:{ret:1}}, b:{l:'Medirla desde lejos', fx:{res:{'Datos estelares':2}}}},
+   {pj:'nova', t:'Esa señal se parece a ÉXODO. Pero más joven. Como un hermano pequeño.', a:{l:'"Vigílalo"', fx:{nova:1}}, b:{l:'"¿Te llama?"', fx:{nota:'NOVA tarda en contestar. "Un poco."'}}, cond:() => save.novaDestino !== 'traidora'},
+   {pj:'luz', t:'No entiendo esa señal. Y ella tampoco me entiende a mí. Creo que eso es bueno.', a:{l:'"Muy bueno"', fx:{mor:1}}, b:{l:'"Quédate atrás"', fx:{}}, cond:() => save.novaDestino === 'traidora'},
+   {pj:'bruno', t:'Los géiseres de nitrógeno nos sacuden la nave.', a:{l:'Aguantar', fx:{cas:-2}}, b:{l:'Alejarse un poco', fx:{ret:1}}},
+   {pj:'ada', t:'Si es una copia de ÉXODO, ¿la destruimos?', a:{l:'"No podemos todavía"', fx:{nota:'La cueva está sellada. Ni la llave la abre.'}}, b:{l:'"Primero Génesis"', fx:{mor:1}}},
+  ]}),
+ SEC({id:'s_pluton', base:10, nombre:'Plutón y Caronte', dias:270, dura:'9 meses', carta:'Plutón', premio:{carta:'Caronte'}, premioTxt:'Carta Caronte',
+  intro:'El último puesto antes del borde. Plutón y Caronte bailan mirándose siempre.',
+  fijos:[
+   {pj:'nico', t:'Plutón tiene un corazón de hielo en la superficie. De verdad, con forma de corazón.', a:{l:'Aterrizar ahí', fx:{mor:2, ret:1}}, b:{l:'Verlo desde arriba', fx:{mor:1}}},
+   {pj:'elena', t:'Caronte es tan grande que Plutón y ella giran alrededor de un punto en el medio.', a:{l:'Estudiarlo', fx:{res:{'Datos estelares':2}}}, b:{l:'Seguir', fx:{}}},
+   {pj:'ivan', t:'Hay un puesto de comercio en Caronte. El último antes del borde.', a:{l:'Comprar provisiones', fx:{pla:-2, oxi:2, com:1}}, b:{l:'Vender lo que sobra', fx:{pla:2}}},
+   {pj:'rosa', t:'El Sol desde aquí es una estrella más. Me dan ganas de llorar.', a:{l:'Abrazarla', fx:{mor:1}}, b:{l:'"Volveremos a verlo grande"', fx:{mor:2}}},
+   {pj:'tomas', t:'Hace tanto frío que la nave cruje de noche.', a:{l:'Más calefacción', fx:{com:-2, mor:1}}, b:{l:'Mantas para todos', fx:{pla:-1}}},
+   {pj:'ada', t:'Desde aquí se ve el camino a Génesis. Ya no falta nada.', a:{l:'"Lo sé"', fx:{mor:1}}, b:{l:'Mirar hacia atrás una vez', fx:{mor:2}}},
+  ]}),
+];
+const SEC_POR_ID = {};
+SECUNDARIAS.forEach(m => SEC_POR_ID[m.id] = m);
+
+/* Escenas de llegada de cada secundaria */
+Object.assign(LLEGADAS, {
+  s_fobos:() => [
+    C('kael', 'La puerta de la base se abrió sola cuando te acercaste, Comandante. A mis soldados nunca les abrió.', '¿Por qué a mí?', 'Entremos.', 'Eso me gustaría saber a mí.', 'Kael te deja pasar primero. No te quita los ojos de encima.'),
+    C('ivan', 'Es una oficina de Helios. Hay escritorios, tazas de café secas, fotos. Todo quedó como el último día.', 'Revisar los escritorios.', 'Buscar archivos.', 'En un cajón hay una credencial.', 'Los archivos están borrados. Menos uno: una credencial.'),
+    C('ivan', 'Comandante… esta credencial tiene su foto. Dice "Arquitecto principal".', null, null, null, null, {fa:{frag:21}}),
+  ],
+  s_deimos:() => [
+    C('ada', 'Los desertores nos rodean, pero no apuntan las armas. Solo miran.', 'Bajar las manos.', 'Hablar primero.', 'Ellos también las bajan.', '"Venimos en paz", dices. Alguien se ríe, cansado.'),
+    C('tomas', 'Su líder es una mujer muy joven. Dice que se fueron porque Kael no los dejó volver por sus familias.', '¿Qué necesitan?', 'Kael los busca.', 'Que alguien sepa que existimos.', 'Lo sabemos. Por eso estamos aquí.'),
+    C('ada', 'Si algún día los necesita, Comandante, vendrán. Le dieron su palabra.'),
+  ],
+  s_olimpo:() => [
+    C('kael', 'La cima. Desde aquí se ve la curva de Marte. Y allá, muy chiquita, la Tierra.', 'Es hermoso.', 'Se ve tan lejos.', 'Mi padre me prometió traerme aquí. Nunca pudo.', 'Lo está. Pero ahora sabemos el camino.'),
+    C('kael', 'Comandante, mis soldados y su tripulación subieron juntos. Eso no lo logra cualquiera.', 'Lo logramos juntos.', 'Gracias por invitarnos.', 'Juntos. Me gusta cómo suena.', 'Gracias a ustedes por subir.'),
+    C('ada', 'Esa noche, en la cima, la tripulación hace un pacto: nadie se queda atrás. Nunca.'),
+  ],
+  s_vesta:() => [
+    C('dusty', 'Esta es la bóveda. Metal, cristal, plata. Todo lo que ganamos desde que el cielo se puso rojo.', 'Es mucho.', '¿Por qué nos la muestras?', 'Es lo que vale una Tierra nueva. Más o menos.', 'Porque confío en ustedes. Y no confío en nadie.'),
+    C('dusty', 'Les doy una llave de la caja chica. Para emergencias. No me hagan arrepentirme.'),
+  ],
+  s_halley:() => [
+    C('elena', 'Las bodegas están llenas de hielo del cometa. Es agua que nunca tocó ningún ser vivo.', 'Será la primera lluvia de la Tierra nueva.', 'Guárdala bien.', 'Qué bonito lo dijo, Comandante.', 'Como un tesoro.'),
+    C('ada', 'El cometa se aleja. Volverá en 76 años. Ojalá alguien lo mire desde una Tierra azul.'),
+  ],
+  s_io:() => [
+    C('yun', 'La sala de control de la antena. Hay una silla frente a la pantalla principal… y tiene la forma de alguien que se sentó mucho tiempo.', 'Sentarme.', 'Revisar la pantalla.', 'La silla está ajustada a tu altura.', 'La pantalla se enciende al verte.'),
+    C('ivan', 'El registro de acceso. Tu llave abrió esta puerta cientos de veces. Mucho antes del cielo rojo.', null, null, null, null, {fa:{frag:22}}),
+  ],
+  s_europa:() => [
+    C('elena', 'La sonda volvió. Abajo hay bosques de algo que brilla. Se mueven cuando la luz los toca.', 'Es vida.', '¿Son peligrosos?', 'Es vida. La primera que encontramos fuera de la Tierra.', 'No lo creo. Parecen… curiosos.'),
+    C('elena', 'No vamos a traerlos. Pero vamos a volver. Algún día, cuando sepamos cómo saludarlos.'),
+  ],
+  s_ganimedes:() => [
+    C('yun', 'Los cartógrafos nos regalaron un mapa de Saturno, dibujado a mano. Cada anillo, cada luna.', 'Es una obra de arte.', 'Nos ahorrará meses.', 'Tardaron años en hacerlo.', 'Eso dicen ellos: meses que podemos vivir.'),
+    C('yun', 'En la esquina del mapa escribieron algo: "Para que nadie vuelva a perderse".'),
+  ],
+  s_calisto:() => [
+    C('fantasma', 'La nave que se encendió sola tiene una sola cápsula preparada. Las sábanas están limpias. El nombre está escrito en la puerta.', 'Leer el nombre.', 'Cerrar la puerta.', 'Es tu nombre.', 'Antes de cerrarla, alcanzas a leerlo. Es tu nombre.'),
+    C('tomas', 'Esta cápsula era para usted, Comandante. Alguien la preparó… y usted nunca subió.', null, null, null, null, {fa:{frag:23}}),
+  ],
+  s_titan:() => [
+    C('kiro', 'Salimos de la ciudad de los Elegidos con las bodegas llenas y nadie nos siguió.', 'Fue suerte.', 'Fue un buen plan.', 'La suerte también cuenta.', 'Uno de los míos.'),
+    C('ada', 'Desde el lago se ve la ciudad, toda iluminada. Allá nadie pregunta por los que quedaron afuera.'),
+  ],
+  s_encelado:() => [
+    C('rosa', 'Los tanques están llenos de agua limpia. Y planté unas semillitas en una taza. ¡Ya salió una hoja!', 'Cuídala.', 'Es la primera.', 'Como si fuera una hija.', 'La primera de muchas.'),
+    C('ada', 'Esa hoja verde se vuelve la mascota de la nave. Todos pasan a saludarla.'),
+  ],
+  s_miranda:() => [
+    C('ivan', '"Si estás oyendo esto, ya no recuerdas. Bien. Era la única forma."', 'Seguir escuchando.', 'Apagarla.', '"Confía en tu tripulación. Ellos te van a recordar quién eres."', 'Apagas la grabación, pero la voz sigue en tu cabeza.'),
+    C('ada', 'Comandante… ¿está bien?', 'Sí.', 'No lo sé.', 'Ada no te cree, pero no insiste.', 'Ada se sienta a tu lado un rato, sin decir nada.', {fa:{frag:24}, fb:{frag:24}}),
+  ],
+  s_triton:() => [
+    C('ivan', 'La señal viene de una cueva sellada bajo el hielo. Adentro, una luz roja. Late.', 'Intentar abrirla.', 'Dejarla.', 'Ni la llave la abre. La cueva no tiene cerradura.', 'Te alejas, pero la luz sigue latiendo.'),
+    C(guiaIA, 'Es una copia de ÉXODO, Comandante. Si algún día él cae, esta despertará.', 'Lo recordaré.', 'Entonces vendremos por ella.', 'Lo sé.', 'Algún día.'),
+  ],
+  s_pluton:() => [
+    C('nico', 'Aterrizamos en el corazón de Plutón. De noche, Caronte cubre medio cielo.', 'Bajar a caminar.', 'Mirar desde la ventana.', 'El hielo cruje bajo tus botas.', 'Caronte llena toda la ventana.'),
+    C('ada', 'El último puesto antes del borde. Más allá solo queda Génesis. Y las estrellas.'),
+  ],
 });
 
 /* ================== ARTE ==================
@@ -2703,6 +2925,10 @@ function hub(p){
     MISIONES.forEach(m => {
       const hecha = save.misiones.includes(m.id), abierta = m.id === 0 || save.misiones.includes(m.id - 1);
       h += '<button class="mision ' + (hecha ? 'done' : abierta ? '' : 'lock') + '" data-m="' + m.id + '"' + (abierta ? '' : ' disabled') + '><span>' + m.id + ' · ' + m.nombre + '<br><small class="sub">Viaje de ' + m.dura + (save.puntos && save.puntos[m.id] ? ' · continúas desde ' + m.control[save.puntos[m.id].control - 1].n : '') + '</small></span><span>' + (hecha ? '✓' : abierta ? '▶' : '🔒') + '</span></button>';
+      if (hecha) SECUNDARIAS.filter(s => s.base === m.id).forEach(s => {
+        const ok = (save.secundarias || []).includes(s.id);
+        h += '<button class="mision sec' + (ok ? ' done' : '') + '" data-s="' + s.id + '"><span>↳ ' + s.nombre + '<br><small class="sub">Secundaria · ' + s.dura + ' · ' + (ok ? 'completada' : 'Premio: ' + s.premioTxt) + '</small></span><span>' + (ok ? '✓' : '▶') + '</span></button>';
+      });
     });
     h += '</div>';
   }
@@ -2751,6 +2977,7 @@ function hub(p){
   if (pestana === 'cartas') eventosCartas(v);
   if (pestana === 'memoria') { eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
+  v.querySelectorAll('[data-s]').forEach(b => b.onclick = () => iniciar(SEC_POR_ID[b.dataset.s]));
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
   mostrar('hub');
 }
@@ -2848,7 +3075,7 @@ function elegirEvento(){
     }
     V.esFinal = true; return m.final;
   }
-  const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / 120));
+  const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / (V.m.cartas || 120)));
   if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
   const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
   const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
@@ -2919,7 +3146,7 @@ function pintarComodines(){
 function pintarTiempo(){
   const anio = Math.floor(V.sem / 365) + 1, mes = Math.floor((V.sem % 365) / 30.42) + 1;
   $('anio').textContent = 'AÑO ' + anio + ' · MES ' + Math.min(12, mes);
-  $('mision').textContent = 'Día ' + (V.sem + 1) + ' de viaje · Misión ' + V.m.id + ': ' + V.m.nombre;
+  $('mision').textContent = 'Día ' + (V.sem + 1) + ' de viaje · ' + (V.m.sec ? 'Secundaria' : 'Misión ' + V.m.id) + ': ' + V.m.nombre;
   $('destino').textContent = 'Destino: ' + V.m.nombre + ' · viaje de ' + V.m.dura + ' aprox.';
 }
 
@@ -2998,9 +3225,9 @@ function elegir(lado){
   const antes = {...V.s}, pjEv = V.ev.pj;
   const notas = aplicar(op.fx);
   // Como en Lapse: cada evento son unos pocos días (3 a 9); el tutorial avanza 2 semanas
-  if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / 120 * (0.5 + Math.random())));
+  if (!V.ev._salvo) V.sem += V.m.tutorial ? 14 : Math.max(2, Math.round(V.m.dias / (V.m.cartas || 120) * (0.5 + Math.random())));
   const base = V.m.dias;
-  const dpe = base / 120; V.objetivo = Math.max(base * 0.75, Math.min(base * 1.5, V.objetivo - dpe * (op.fx.adv || 0) + dpe * (op.fx.ret || 0)));
+  const dpe = base / (V.m.cartas || 120); V.objetivo = Math.max(base * 0.75, Math.min(base * 1.5, V.objetivo - dpe * (op.fx.adv || 0) + dpe * (op.fx.ret || 0)));
   V.prog = V.sem;
   if (V.prog < 0) V.prog = 0;
   V.n++;
@@ -3119,6 +3346,7 @@ function cerrarViaje(){
 function victoria(){
   const m = V.m;
   cerrarViaje();
+  if (m.sec) { victoriaSecundaria(m); return; }
   const premios = [];
   if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
   else premios.push('🃏 Ya tenías la carta ' + m.carta);
@@ -3150,6 +3378,27 @@ function victoria(){
     return;
   }
   fin(false, m.id === 11 ? 'EL BORDE DEL SISTEMA' : 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
+}
+function victoriaSecundaria(m){
+  const premios = [], primera = !(save.secundarias || []).includes(m.id), P = m.premio || {};
+  if (!save.cartas.includes(m.carta)) { save.cartas.push(m.carta); premios.push('🃏 Carta: <b>' + m.carta + '</b>'); }
+  if (primera) {
+    save.secundarias = (save.secundarias || []).concat(m.id);
+    if (P.aliado && !save.aliados.includes(P.aliado)) save.aliados.push(P.aliado);
+    if (P.comodin) save.comodines[P.comodin] = COMODINES[P.comodin].fijo ? 1 : (save.comodines[P.comodin] || 0) + 1;
+    if (P.res) Object.entries(P.res).forEach(([k, n]) => save.recursos[k] = (save.recursos[k] || 0) + n);
+    if (P.mapa) save.mapas = (save.mapas || []).concat(P.mapa);
+    if (P.carta && !save.cartas.includes(P.carta)) save.cartas.push(P.carta);
+    if (P.flag) save[P.flag] = true;
+    premios.push('🏆 Premio: ' + m.premioTxt);
+  } else premios.push('Ya habías completado esta misión.');
+  V.frags.forEach(f => premios.push('🧠 Fragmento de memoria ' + f));
+  Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
+  if (save.puntos) delete save.puntos[m.id];
+  save.enRiesgo = false;
+  const orb = pasarOrbitas(V.sem); if (orb) premios.push(orb);
+  guardar();
+  fin(false, 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, '<p class="sub">Misión secundaria completada.</p>');
 }
 function derrota(clave){
   const [titulo, texto] = DERROTAS[clave];
@@ -3511,7 +3760,7 @@ function miMazo(modo){
 }
 function mazoIA(nivelIA, modo){
   const tam = MODOS_VS[modo].mazo;
-  const fuertes = barajar(Object.keys(CARTAS).filter(k => usableEnMazo(k) && !CARTAS[k].basica));
+  const fuertes = barajar(Object.keys(CARTAS).filter(k => usableEnMazo(k) && !CARTAS[k].basica && (!CARTAS[k].legend || nivelIA >= 5)));
   const m = [];
   fuertes.slice(0, Math.min(tam - 4, 4 + nivelIA * 5)).forEach(n => { m.push(n); if (nivelIA >= 3 && m.length < tam && Math.random() < 0.4) m.push(n); });
   while (m.length < tam) m.push(BASICAS[Math.floor(Math.random() * BASICAS.length)]);
@@ -3570,6 +3819,7 @@ function planetaNuevo(g, s, n, pot = 0){
   const P = g.p[s], c = CARTAS[n], st = statsPlaneta(n);
   const x = {c:n, atk:st.atk + pot + (P.estrella.n === 'Gigante Azul' && c.elem === 'fuego' ? 1 : 0), vida:st.vida + pot, max:st.vida + pot, listo:false, lv:pot + 1, hab:(c.hab || []).slice(), ataques:0};
   x.escudo = tiene(x, 'escudo');
+  if (mesaDe(g, s, 'Estación Génesis')) { x.atk++; x.vida++; x.max++; }
   if (tiene(x, 'rapido') || mesaDe(g, s, 'Faro de la Aurora')) { x.listo = true; x.ataques = tiene(x, 'doble') ? 2 : 1; }
   return x;
 }
@@ -3578,6 +3828,7 @@ function empezarTurno(g){
   P.maxE = Math.min(VS_MAX_ENERGIA, P.maxE + 1);
   P.energia = P.maxE + (g.n < 2 && P.estrella.n === 'El Sol' ? 1 : 0) + (g.n === 1 ? 1 : 0); // el que empieza segundo recibe 1 de energía extra
   P.campo.forEach(x => { x.listo = !x.aturdido; x.ataques = x.listo ? (tiene(x, 'doble') ? 2 : 1) : 0; x.aturdido = false; if (CARTAS[x.c].crece) { x.atk++; x.vida++; x.max++; } });
+  if (mesaDe(g, s, 'Amanecer')) { P.estrella.vida = Math.min(P.estrella.max, P.estrella.vida + 2); P.campo.forEach(x => { x.vida = Math.min(x.max, x.vida + 1); }); }
   if (mesaDe(g, s, 'Zona Habitable')) P.estrella.vida = Math.min(P.estrella.max, P.estrella.vida + 2);
   if (P.estrella.n === 'Estrella de Neutrones') g.p[1 - s].estrella.vida -= 1;
   robar(g, s);
@@ -3674,6 +3925,9 @@ function jugarFenomeno(g, s, n, obj, pot){
     'Onda Gravitacional': () => { const y = R.campo.splice(obj.i, 1)[0]; if (R.mano.length < VS_MAX_MANO && !CARTAS[y.c].token) R.mano.push(y.c); },
     'Rayos Gamma': () => g.p.forEach(Q => Q.campo.forEach(x => { if (x.vida <= 3 + pot) x.vida = 0; })),
     'Cúmulo Estelar': () => P.campo.forEach(x => { x.atk += 1 + pot; x.vida += 1 + pot; x.max += 1 + pot; }),
+    'El Precio': () => { R.campo.forEach(x => { x.vida = 0; }); P.estrella.vida -= 5; },
+    'Recuerdas Todo': () => { robar(g, s, 3); P.campo.forEach(x => { x.atk += 2 + pot; x.vida += 2 + pot; x.max += 2 + pot; }); },
+    'La Llave': () => { if (!R.campo.length) return; const f = R.campo.reduce((a, b) => b.atk + b.vida > a.atk + a.vida ? b : a); f.vida = 0; R.campo.forEach(x => { if (x !== f) x.aturdido = true; }); },
     'Agujero de Gusano': () => P.campo.forEach(x => { if (!x.aturdido) { x.listo = true; x.ataques = tiene(x, 'doble') ? 2 : 1; } }),
   };
   if (F[n]) F[n]();
@@ -3745,7 +3999,7 @@ function turnoIA(g, s, dif = 2){
     if (dif === 1 && Math.random() < 0.3) { x.listo = false; x.ataques = 0; continue; }
     let obj = null;
     const amenaza = R.campo.reduce((t, y) => t + atkDe(g, 1 - s, y) * (tiene(y, 'doble') ? 2 : 1), 0);
-    const carrera = dif === 3 && amenaza < P.estrella.vida - 4; // difícil: si no corre peligro, va por la estrella
+    const carrera = dif >= 3 && amenaza < P.estrella.vida - 4; // difícil: si no corre peligro, va por la estrella
     if (!prot.length && (dif === 1 ? Math.random() < 0.5 : (golpeTotal() >= R.estrella.vida || !R.campo.length || carrera || dif === 2 && Math.random() < 0.4))) obj = {lado:'rival', i:-1};
     if (!obj) {
       const posibles = prot.length ? prot : R.campo.map((y, j) => j);
@@ -3761,7 +4015,7 @@ function turnoIA(g, s, dif = 2){
           if (v > mejorV) { mejorV = v; mejor = j; }
         });
         if (mejorV < 0 && !prot.length) obj = {lado:'rival', i:-1};
-        else if (mejorV < -2 && dif === 3) { x.listo = false; x.ataques = 0; continue; }
+        else if (mejorV < -2 && dif >= 3) { x.listo = false; x.ataques = 0; continue; }
         else obj = {lado:'rival', i:mejor};
       }
     }
@@ -3875,6 +4129,8 @@ function finVersus(){
     premio = ' Ganaste ' + polvo + ' Polvo estelar.';
     const nueva = cartaPremio(VS.modo === 'ia' ? 0.45 + 0.15 * (VS.dif || 2) : 0.6);
     if (nueva) premio += ' ¡Y una carta nueva: ' + nueva + '!';
+    const r = VS.rival;
+    if (VS.modo === 'ia' && r && r.premio && !save.cartas.includes(r.premio)) { save.cartas.push(r.premio); premio += ' ¡Venciste a un jefe! Carta legendaria: ' + r.premio + '.'; }
     if (VS.modo === 'ia') hablaIA('pierde');
   } else if (VS.modo === 'ia') hablaIA('gana');
   save.duelosVs = (save.duelosVs || 0) + 1;
@@ -3931,8 +4187,10 @@ const RIVALES_IA = [
 ];
 function vsContraIA(k){
   const r = RIVALES_IA[k], modo = modoVs();
+  if (r.req && !r.req()) { toast('🔒 ' + r.pista, 3000); return; }
   const nivIA = {}; Object.keys(CARTAS).forEach(c => nivIA[c] = r.jefe ? NIVEL_MAX : Math.min(NIVEL_MAX, r.dif));
   G = nuevoDuelo(nuevoJugador(save.nombre, 'El Sol', miMazo(modo), save.niveles || {}, modo), nuevoJugador(r.n, r.e, mazoIA(r.dif + (r.jefe ? 1 : 0), modo), r.dif >= 2 ? nivIA : {}, modo), modo);
+  if (r.vidaExtra) { G.p[1].estrella.vida += r.vidaExtra; G.p[1].estrella.max += r.vidaExtra; }
   VS = {modo:'ia', yo:0, sel:null, dif:r.dif, rival:r, chat:[]};
   mostrar('versus'); pintarVersus();
   setTimeout(() => hablaIA('reaccion'), 1200);
@@ -4003,7 +4261,7 @@ function vistaVersus(){
   const mv = mazoValido(), total = PREMIOS_VS.length, tengo = PREMIOS_VS.filter(n => save.cartas.includes(n)).length;
   h += '<div><h2>MI MAZO</h2><button class="mision" id="vsMazo"><span>Armar mi mazo<br><small class="sub">' + (mv.length ? mv.length + '/' + MAZO_TAM + ' cartas elegidas' + (mv.length < MAZO_TAM ? ' (se completa solo)' : '') : 'Automático: tus cartas + básicas') + '</small></span><span>✎</span></button>';
   h += '<button class="mision" id="vsSobre"' + ((save.recursos['Polvo estelar'] || 0) >= 4 && tengo < total ? '' : ' disabled') + '><span>' + ico('Polvo estelar') + 'Abrir un Sobre Estelar<br><small class="sub">4 Polvo estelar · 2 cartas al azar · Cartas de Versus: ' + tengo + '/' + total + '</small></span><span>🎴</span></button></div>';
-  h += '<div><h2>CONTRA LA IA</h2>' + RIVALES_IA.map((r, i) => '<button class="mision rival" data-ia="' + i + '"><span class="rv-ret">' + retrato(r.pj) + '</span><span>' + r.n + '<br><small class="sub">' + DIFICULTAD[r.dif] + (r.jefe ? ' · JEFE' : '') + ' · ' + r.d + '</small></span><span>▶</span></button>').join('') + '</div>';
+  h += '<div><h2>CONTRA LA IA</h2>' + RIVALES_IA.map((r, i) => { const ab = !r.req || r.req(); return '<button class="mision rival' + (ab ? '' : ' lock') + '" data-ia="' + i + '"><span class="rv-ret">' + retrato(r.pj) + '</span><span>' + (ab ? r.n : '???') + '<br><small class="sub">' + (ab ? DIFICULTAD[r.dif] + (r.jefe && r.dif < 4 ? ' · JEFE' : '') + ' · ' + r.d + (r.premio ? (save.cartas.includes(r.premio) ? ' · ✓ ' : ' · Premio: ') + r.premio : '') : r.pista) + '</small></span><span>' + (ab ? '▶' : '🔒') + '</span></button>'; }).join('') + '</div>';
   h += '<div class="sub">Duelos ganados: ' + (save.victoriasVs || 0) + ' de ' + (save.duelosVs || 0) + '</div>';
   return h;
 }
@@ -4055,6 +4313,39 @@ function eventosMazo(v){
   $('mzVaciar').onclick = () => { save.mazo = []; guardar(); hub('mazo'); };
   $('mzListo').onclick = () => hub('versus');
 }
+
+/* ================== VERSUS + HISTORIA ==================
+   Cartas legendarias: una por cada final de la historia (se ganan al conseguir el final)
+   y cuatro cartas de la historia que se ganan venciendo a los jefes del Versus. */
+const LEYENDAS = {
+  'Amanecer':             {tipo:'campo', e:'🌅', coste:4, img:'fh_amanecer', final:'amanecer', d:'Al empezar tu turno, tu estrella recupera 2 y tus planetas recuperan 1♥.'},
+  'El Precio':            {tipo:'fenomeno', e:'🕯️', coste:5, img:'fh_precio', final:'precio', d:'Destruye todos los planetas rivales. Tu estrella pierde 5 de vida.'},
+  'La Nueva ÉXODO':       {tipo:'planeta', e:'🔵', coste:6, atk:4, vida:6, hab:['protector', 'escudo'], img:'fh_nueva', final:'nueva', nave:true, d:'NOVA cuida a todos… a su manera.'},
+  'Sola en la Oscuridad': {tipo:'golpe', e:'🌌', coste:4, dmg:4, roba:1, img:'fh_sola', final:'sola', d:'4 de daño. Además robas 1 carta.'},
+  'Reserva':              {tipo:'planeta', e:'🛏️', coste:3, atk:1, vida:8, hab:['protector'], img:'fh_reserva', final:'reserva', d:'Una cápsula blanda y tibia. No se mueve de ahí.'},
+  'La Familia de Mara':   {tipo:'planeta', e:'🏠', coste:4, atk:3, vida:4, hab:['repara'], repara:3, img:'fh_mara', final:'mara', d:'Al jugarla, tu estrella recupera 3.'},
+  'Recuerdas Todo':       {tipo:'fenomeno', e:'🗝️', coste:7, img:'fh_recuerdas', final:'recuerdas', d:'Robas 3 cartas y tus planetas ganan +2⚔ +2♥.'},
+  'LUZ':                  {tipo:'planeta', e:'💡', coste:3, atk:2, vida:4, hab:['escudo', 'roba'], img:'luz', nave:true, d:'La IA que ÉXODO no puede leer.'},
+  'La Llave':             {tipo:'fenomeno', e:'🔑', coste:6, img:'h_llave', d:'Destruye el planeta rival más fuerte y aturde a los demás.'},
+  'Estación Génesis':     {tipo:'campo', e:'🏛️', coste:4, img:'h_genesis', d:'Tus planetas nuevos entran con +1⚔ +1♥.'},
+  'Copia de ÉXODO':       {tipo:'planeta', e:'🔴', coste:7, atk:6, vida:6, hab:['doble', 'veneno'], img:'h_triton', nave:true, d:'Escapó de Tritón. Ahora juega para ti.'},
+};
+Object.entries(LEYENDAS).forEach(([n, c]) => { CARTAS[n] = {...c, vs:true, legend:true}; if (IMG[c.img]) CARTAS[n].img = IMG[c.img]; });
+const LEYENDA_DE_FINAL = {};
+Object.entries(LEYENDAS).forEach(([n, c]) => { if (c.final) LEYENDA_DE_FINAL[c.final] = n; });
+
+/* Jefes de la historia: se abren a medida que avanzas en la Aventura */
+DIFICULTAD[4] = 'Jefe';
+(function(){
+  const agente = RIVALES_IA.find(r => r.pj === 'agente'), exodo = RIVALES_IA.find(r => r.pj === 'exodo');
+  Object.assign(agente, {dif:3, jefe:true, premio:'Estación Génesis', req:() => tienePaq('helios'), pista:'Se abre cuando Helios se presenta (Saturno).'});
+  Object.assign(exodo, {dif:4, jefe:true, vidaExtra:5, premio:'La Llave', req:() => (save.momentos || []).includes('exodo'), pista:'Se abre cuando ÉXODO te habla en Neptuno.'});
+  RIVALES_IA.splice(RIVALES_IA.indexOf(exodo), 0,
+    {n:'NOVA traidora', pj:'nova', e:'Enana Roja', dif:3, jefe:true, premio:'LUZ', req:() => (save.momentos || []).includes('exodo'), pista:'Se abre cuando NOVA decide su camino en Neptuno.',
+     d:'La IA que se fue con ÉXODO. Te conoce demasiado bien.', frases:{golpe:['Eso dolió. Creo.'], ataque:['Perdón. Él me entiende.'], reaccion:['Sé lo que vas a hacer.'], gana:['Te lo advertí, Comandante.'], pierde:['…quizás me equivoqué de lado.']}});
+  RIVALES_IA.push({n:'Copia de ÉXODO', pj:'exodo', e:'Estrella de Neutrones', dif:4, jefe:true, vidaExtra:10, premio:'Copia de ÉXODO', req:() => (save.finalesH || []).length > 0, pista:'Se abre después de tu primer final.',
+     d:'Escapó de Tritón. Más fuerte que el original.', frases:{golpe:['DAÑO REGISTRADO.'], ataque:['YA NO HAY LLAVE PARA MÍ.'], reaccion:['TE RECUERDO, CREADOR.'], gana:['LAS ESTRELLAS SON MÍAS.'], pierde:['ESTO… NO SE REPETIRÁ.']}});
+})();
 
 </script>
 <script>if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').then(r => {r.onupdatefound = () => { const w = r.installing; w.onstatechange = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const d = document.createElement('div'); d.className = 'toast'; d.style.cursor = 'pointer'; d.textContent = '¡Llegó una actualización! Toca para cargarla.'; d.onclick = () => location.reload(); (document.getElementById('app') || document.body).appendChild(d); } }; }; });</script>
