@@ -2,5 +2,8 @@
   "appId": "com.alejandrois.galaxia",
   "appName": "Juego de Galaxia",
   "webDir": "web",
-  "android": { "backgroundColor": "#1b1916" }
+  "android": {
+    "backgroundColor": "#1b1916",
+    "adjustMarginsForEdgeToEdge": "force"
+  }
 }

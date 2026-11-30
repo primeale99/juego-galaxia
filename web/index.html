@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Juego de Galaxia</title>
 <style>
   :root{--bg:#1d1b1a;--panel:#2a2724;--card:#33291f;--paper:#a39f9a;--ink:#141210;--light:#f1ede6;--dim:#8c857c;--accent:#009688;--bad:#c0504d}
@@ -89,6 +89,9 @@
   #hub{padding:0;gap:0;overflow:hidden}
   #vista{flex:1;overflow-y:auto;padding:22px 18px 30px;display:flex;flex-direction:column;gap:18px}
   nav{display:flex;background:#141210;border-top:1px solid #333}
+  /* celulares con barra de gestos o botones (Poco X7 Pro): el juego no se mete debajo */
+  #app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+  nav{padding-bottom:4px}
   nav button{flex:1;background:none;border:0;color:var(--dim);padding:10px 2px 12px;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
   nav button span{font-size:20px}
   nav button.on{color:var(--light)}
