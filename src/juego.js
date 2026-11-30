@@ -97,6 +97,30 @@ function lore(lineas, i = 0){
 
 let pestana = 'misiones';
 const PESTANAS = [['misiones','🚀','Misiones'],['sistema','🪐','Sistema'],['versus','⚔️','Versus'],['cartas','🃏','Cartas'],['memoria','🧠','Memoria']];
+/* Copia de seguridad: la partida entera como texto */
+function eventosRespaldo(){
+  if (!$('resCopiar')) return;
+  $('resCopiar').onclick = () => {
+    const txt = 'GALAXIA:' + btoa(unescape(encodeURIComponent(JSON.stringify(save))));
+    const fin = ok => modalTexto('💾', ok ? 'PARTIDA COPIADA' : 'TU PARTIDA', ok ? 'Ya está copiada. Pégala en un chat o una nota para guardarla.' : 'Copia este texto y guárdalo:<br><textarea readonly style="width:100%;height:120px;font-size:10px">' + txt + '</textarea>');
+    if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => fin(true), () => fin(false)); else fin(false);
+  };
+  $('resCargar').onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div><strong>CARGAR PARTIDA</strong><p>Pega aquí el texto de tu partida. Reemplaza la partida actual.</p><textarea id="resTxt" style="width:100%;height:120px;font-size:11px"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="resNo" style="flex:1;color:var(--light)">Cancelar</button><button class="btn" id="resSi" style="flex:1">Cargar</button></div></div>';
+    $('app').appendChild(m);
+    m.querySelector('#resNo').onclick = () => m.remove();
+    m.querySelector('#resSi').onclick = () => {
+      try {
+        let t = m.querySelector('#resTxt').value.trim();
+        const datos = t.startsWith('GALAXIA:') ? JSON.parse(decodeURIComponent(escape(atob(t.slice(8))))) : JSON.parse(t);
+        if (!datos || !datos.nombre || !Array.isArray(datos.cartas)) throw new Error('no');
+        save = Object.assign(saveNuevo(), datos); guardar(); m.remove(); hub('misiones');
+        modalTexto('💾', 'PARTIDA CARGADA', '¡Bienvenido de vuelta, ' + esc(save.nombre) + '!');
+      } catch (e) { toast('Ese texto no es una partida válida.', 3000); }
+    };
+  };
+}
 function eventosCartas(v){
   v.querySelectorAll('[data-mejora]').forEach(b => b.onclick = () => {
     const n = b.dataset.mejora, costo = costoMejora(n); if (!costo || !alcanza(costo)) return;
@@ -142,12 +166,15 @@ function hub(p){
     h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
     h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
+    h += '<div><h2>COPIA DE SEGURIDAD</h2><div class="sub">Guarda tu partida como texto para pasarla a otro celular o a una versión nueva de la app.</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="resCopiar" style="flex:1;font-size:13px">Copiar mi partida</button><button class="btn ghost" id="resCargar" style="flex:1;font-size:13px;color:var(--light)">Cargar una partida</button></div></div>';
   }
   v.innerHTML = h; v.scrollTop = 0;
   if (pestana === 'sistema') eventosSistema(v);
   if (pestana === 'versus') eventosVersus(v);
   if (pestana === 'mazo') eventosMazo(v);
   if (pestana === 'cartas') eventosCartas(v);
+  if (pestana === 'memoria') eventosRespaldo();
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
   mostrar('hub');
