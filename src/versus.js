@@ -535,7 +535,7 @@ function vistaVersus(){
   h += '<div style="display:flex;gap:8px"><input id="vsCodigo" maxlength="4" placeholder="CÓDIGO" style="flex:1;font-family:inherit;font-size:16px;padding:12px;background:var(--panel);color:var(--light);border:0;text-transform:uppercase"><button class="btn" id="vsUnir">Unirse</button></div>';
   if (!enLinea) h += '<div class="sub" style="margin-top:6px">El duelo en línea necesita conexión con el servidor.</div>';
   h += '</div>';
-  h += '<details class="vacio"><summary><b>Cómo se juega</b> (toca para ver)</summary>Tu estrella es tu vida. Cada turno ganas energía para invocar planetas, poner lunas, lanzar asteroides, desatar fenómenos o poner un campo. Puedes atacar la estrella rival mientras no tenga un 🛡️ Protector. Ventajas: 🔥 gana a ❄️, ❄️ a 🌊, 🌊 a 🔥, 🌪️ a 🪨, 🪨 a 🌿 y 🌿 a 🌪️ (+2 de daño). Los eventos se mezclan solos en el mazo y pasan apenas los robas.<br><br>' + Object.values(HAB).map(x => x.e + ' <b>' + x.n + '</b>: ' + x.d).join('<br>') + '</details>';
+  h += '<button class="mision" id="vsGuia"><span>📖 Cómo funciona el Versus<br><small class="sub">Reglas, cartas, habilidades, jefes y cómo jugar online</small></span><span>▶</span></button>';
 
   h += '<div><h2>MODO</h2><div class="vmodos">' + Object.entries(MODOS_VS).map(([k, m]) => '<button class="' + (k === modo ? 'on' : '') + '" data-modo="' + k + '">' + m.n + '</button>').join('') + '</div><div class="sub">' + MODOS_VS[modo].d + '</div></div>';
   const mv = mazoValido(), total = PREMIOS_VS.length, tengo = PREMIOS_VS.filter(n => save.cartas.includes(n)).length;
@@ -549,6 +549,7 @@ function eventosVersus(v){
   v.querySelectorAll('[data-ia]').forEach(b => b.onclick = () => vsContraIA(+b.dataset.ia));
   v.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { save.vsModo = b.dataset.modo; guardar(); hub('versus'); });
   if ($('vsMazo')) $('vsMazo').onclick = () => hub('mazo');
+  if ($('vsGuia')) $('vsGuia').onclick = guiaVersus;
   if ($('vsSobre')) $('vsSobre').onclick = abrirSobre;
   if ($('vsCrear')) $('vsCrear').onclick = vsCrearSala;
   if ($('vsUnir')) $('vsUnir').onclick = () => vsUnirse($('vsCodigo').value);
