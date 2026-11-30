@@ -203,12 +203,12 @@ function hub(p){
     h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     const fh = save.finalesH || [], fa = save.finalesAlt || [];
     h += '<div><h2>FINALES · ' + fh.length + '/' + ORDEN_FINALES.length + '</h2>' + ORDEN_FINALES.map(k => fh.includes(k)
-      ? '<div class="final-h"><b>' + FINALES_H[k].n + '</b><span>' + FINALES_H[k].t + '</span></div>'
-      : '<div class="final-h oculto"><b>???</b><span>Pista: ' + FINALES_H[k].pista + '</span></div>').join('') +
-      (fh.length ? '<div class="eco-box"><b>⏳ Eco</b><span>"Ya estuvimos aquí. ¿Quieres intentarlo otra vez?" Vuelves a Urano con todas tus cartas y recuerdos, y puedes decidir distinto con Mara, NOVA y ÉXODO.</span><button class="btn" id="aUrano">Volver a Urano</button></div>' : '') + '</div>';
+      ? '<div class="final-h">' + (FINALES_H[k].img ? '<img src="' + FINALES_H[k].img + '" alt="">' : '') + '<div><b>' + FINALES_H[k].n + '</b><span>' + FINALES_H[k].t + '</span></div></div>'
+      : '<div class="final-h oculto">' + (FINALES_H[k].img ? '<img src="' + FINALES_H[k].img + '" alt="">' : '') + '<div><b>???</b><span>Pista: ' + FINALES_H[k].pista + '</span></div></div>').join('') +
+      (fh.length ? '<div class="eco-box">' + (IMG.h_eco ? '<img src="' + IMG.h_eco + '" alt="">' : '') + '<b>⏳ Eco</b><span>"Ya estuvimos aquí. ¿Quieres intentarlo otra vez?" Vuelves a Urano con todas tus cartas y recuerdos, y puedes decidir distinto con Mara, NOVA y ÉXODO.</span><button class="btn" id="aUrano">Volver a Urano</button></div>' : '') + '</div>';
     h += '<div><h2>FINALES ALTERNATIVOS · ' + fa.length + '/' + Object.keys(FINALES_ALT).length + '</h2>' + Object.keys(FINALES_ALT).map(k => fa.includes(k)
-      ? '<div class="final-h alt"><b>' + FINALES_ALT[k].n + '</b><span>' + FINALES_ALT[k].t + '</span></div>'
-      : '<div class="final-h oculto"><b>???</b><span>' + MISIONES[FINALES_ALT[k].m].nombre + '</span></div>').join('') + '</div>';
+      ? '<div class="final-h alt">' + (FINALES_ALT[k].img ? '<img src="' + FINALES_ALT[k].img + '" alt="">' : '') + '<div><b>' + FINALES_ALT[k].n + '</b><span>' + FINALES_ALT[k].t + '</span></div></div>'
+      : '<div class="final-h oculto">' + (FINALES_ALT[k].img ? '<img src="' + FINALES_ALT[k].img + '" alt="">' : '') + '<div><b>???</b><span>' + MISIONES[FINALES_ALT[k].m].nombre + '</span></div></div>').join('') + '</div>';
     h += '<div><h2>DERROTAS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguna.</span>') + '</div></div>';
     h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
     if (FIREBASE_URL) h += '<div><h2>RESPALDO EN LA NUBE</h2><div class="sub">Tu partida se guarda sola en el servidor. Anota este código: con él la recuperas si cambias de celular o reinstalas la app.</div>' +
@@ -341,6 +341,7 @@ function siguiente(){
   V.consejo = V.ev && V.ev._escena ? null : consejoIA();
   if (!V.ev) { victoria(); return; }
   pintar();
+  if (V.ev._escena && V.ev._escena !== V.ultimaPortada) { V.ultimaPortada = V.ev._escena; portadaEscena(V.ev._escena); }
 }
 
 function pintar(){
@@ -618,7 +619,7 @@ function victoria(){
   const orb = pasarOrbitas(V.sem); if (orb) premios.push(orb);
   if (m.id === 11 && V.finalH) {
     const F = FINALES_H[V.finalH];
-    fin(false, 'FINAL: ' + F.n.toUpperCase(), F.t, premios, '<p class="sub">Finales conseguidos: ' + save.finalesH.length + ' de ' + ORDEN_FINALES.length + '. En Memoria, Eco te ofrece volver a Urano para tomar otras decisiones y conseguir los demás.</p><p class="sub">El Sistema Solar sigue contigo. Y en algún lugar entre las estrellas, la copia de ÉXODO también.</p>');
+    fin(false, (F.img ? '<img class="fin-img" src="' + F.img + '" alt="">' : '') + 'FINAL: ' + F.n.toUpperCase(), F.t, premios, '<p class="sub">Finales conseguidos: ' + save.finalesH.length + ' de ' + ORDEN_FINALES.length + '. En Memoria, Eco te ofrece volver a Urano para tomar otras decisiones y conseguir los demás.</p><p class="sub">El Sistema Solar sigue contigo. Y en algún lugar entre las estrellas, la copia de ÉXODO también.</p>');
     return;
   }
   fin(false, m.id === 11 ? 'EL BORDE DEL SISTEMA' : 'LLEGASTE', m.nombre + ' · ' + tiempoTxt(), premios, extra);
@@ -647,10 +648,10 @@ function finalAlternativo(k){
   if (save.puntos) delete save.puntos[m.id];
   guardar();
   const el = $('fin'); el.classList.add('bad');
-  el.innerHTML = '<div class="sub">FINAL ALTERNATIVO</div><div class="titulo fade">' + F.n.toUpperCase() + '</div><div class="premio" style="text-align:center">' + F.t + '</div><div class="sub">Final alternativo ' + save.finalesAlt.length + ' de ' + Object.keys(FINALES_ALT).length + '. Queda guardado en Memoria.</div><button class="btn" id="volver">Seguir</button>';
+  el.innerHTML = '<div class="sub">FINAL ALTERNATIVO</div>' + (F.img ? '<img class="fin-img" src="' + F.img + '" alt="">' : '') + '<div class="titulo fade">' + F.n.toUpperCase() + '</div><div class="premio" style="text-align:center">' + F.t + '</div><div class="sub">Final alternativo ' + save.finalesAlt.length + ' de ' + Object.keys(FINALES_ALT).length + '. Queda guardado en Memoria.</div><button class="btn" id="volver">Seguir</button>';
   $('volver').onclick = () => {
     const d = document.createElement('div'); d.className = 'interferencia';
-    d.innerHTML = '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te encontró antes de que fuera tarde.</p><small>"Ya estuvimos aquí."</small>';
+    d.innerHTML = (IMG.h_interferencia ? '<img src="' + IMG.h_interferencia + '" alt="">' : '') + '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te encontró antes de que fuera tarde.</p><small>"Ya estuvimos aquí."</small>';
     $('app').appendChild(d);
     const destino = MISIONES[Math.max(1, m.id - 1)];
     setTimeout(() => { d.remove(); iniciar(destino, true); }, 3200);
@@ -666,7 +667,7 @@ function volverAUrano(){
   [9, 10, 11].forEach(i => { if (save.puntos) delete save.puntos[i]; });
   guardar();
   const d = document.createElement('div'); d.className = 'interferencia';
-  d.innerHTML = '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te toma de la mano. "Ya estuvimos aquí. Esta vez, elige distinto."</p>';
+  d.innerHTML = (IMG.h_interferencia ? '<img src="' + IMG.h_interferencia + '" alt="">' : '') + '<strong>INTERFERENCIA TEMPORAL</strong><p>Eco te toma de la mano. "Ya estuvimos aquí. Esta vez, elige distinto."</p>';
   $('app').appendChild(d);
   setTimeout(() => { d.remove(); iniciar(MISIONES[9], true); }, 3200);
 }

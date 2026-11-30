@@ -6,7 +6,7 @@
    aparece al comienzo de la carta siguiente. */
 
 PJ.luz = {n:'LUZ', r:'La nueva IA', e:'💡', c:'#c9a227'};
-if (typeof IMG !== 'undefined' && IMG.ia) PJ.luz.img = IMG.ia;
+PJ.luz.img = IMG.luz || IMG.ia;
 
 /* C(personaje, texto, opción ◀, opción ▶, respuesta a ◀, respuesta a ▶, extras)
    extras: {oc:1 → nombre ???, fa / fb: efectos de cada opción, si: condición} */
@@ -195,6 +195,18 @@ function decisionGenesis(){
     a:{l:'Hablarle como su creador', fx:{finalH:'recuerdas'}}, b:{l:'Usar la llave', fx:{mas:[D1]}}}];
 }
 
+/* Ilustración que abre algunas escenas */
+const ESCENA_IMG = {l_0:'h_tierra', m_recuerdo:'h_recuerdo', l_7:'h_antena', helios:'h_navehelios', l_8:'h_navehelios', m_gen1:'h_genesis', m_gen2:'h_capsulas', decision:'h_llave', l_10:'luz'};
+const ESCENA_TIT = {l_0:'LA TIERRA', m_recuerdo:'EL PRIMER RECUERDO', l_7:'ÍO', helios:'HELIOS', l_8:'SATURNO', m_gen1:'ESTACIÓN GÉNESIS', m_gen2:'EL CORAZÓN DE ÉXODO', decision:'LA LLAVE', l_10:'NEPTUNO', ia:'NOVA DESPIERTA', fantasmas:'LA NAVE SIN GENTE', m_mara:'LA CONFESIÓN DE MARA', m_exodo:'ÉXODO'};
+function portadaEscena(key){
+  const im = ESCENA_IMG[key] === 'luz' && save.novaDestino !== 'traidora' ? null : IMG[ESCENA_IMG[key]], t = ESCENA_TIT[key];
+  if (!im && !t) return;
+  const d = document.createElement('div'); d.className = 'portada-esc';
+  d.innerHTML = (im ? '<img src="' + im + '" alt="">' : '') + (t ? '<strong>' + t + '</strong>' : '');
+  d.onclick = () => d.remove();
+  $('juego').appendChild(d); setTimeout(() => d.remove(), 2600);
+}
+
 /* ---------- LOS FINALES ---------- */
 const FINALES_H = {
   amanecer:{n:'Amanecer', pista:'Apaga a ÉXODO llevando las pruebas del Dr. Sato.', pj:'rosa',
@@ -258,6 +270,8 @@ const CARTAS_ALT = {
   9:{pj:'mara', t:'Tengo una ruta más corta. Confíen en mí, no hay tiempo de revisarla.', a:{l:'Seguirla sin revisar', fx:{chance:[[0.4, {finalAlt:'rumbo'}], [0.6, {adv:3, nota:'La ruta era buena. Esta vez.'}]]}}, b:{l:'Revisarla primero', fx:{ret:1}}, cond:() => !tienePista('encerrada')},
   10:{pj:'ivan', t:'ÉXODO pide entrar a la computadora "para hablar". NOVA no está conectada. Si lo dejamos, quizás aprendamos algo.', a:{l:'Dejarlo entrar', fx:{chance:[[0.4, {finalAlt:'asimilado'}], [0.6, {res:{'Datos estelares':4}, nota:'Iván lo desconectó a tiempo. Y copió algo de su código.'}]]}}, b:{l:'Bloquearlo', fx:{ret:1}}},
 };
+Object.keys(FINALES_H).forEach(k => FINALES_H[k].img = IMG['fh_' + k]);
+Object.keys(FINALES_ALT).forEach(k => FINALES_ALT[k].img = IMG['fa_' + k]);
 Object.entries(CARTAS_ALT).forEach(([id, c]) => { const f = MISIONES[id].fijos; f.splice(Math.floor(f.length / 2), 0, c); });
 
 /* ---------- AJUSTES A LAS MISIONES 10 Y 11 ---------- */

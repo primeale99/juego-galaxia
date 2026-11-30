@@ -270,3 +270,14 @@
   .interferencia p{font-size:15px;line-height:1.6}
   .interferencia small{color:#777;font-style:italic}
   @keyframes interf{0%{opacity:0;filter:blur(8px)}12%{opacity:1;filter:none}20%{transform:translateX(-4px)}22%{transform:translateX(4px)}24%{transform:none}88%{opacity:1}100%{opacity:0}}
+  .final-h{flex-direction:row;align-items:flex-start;gap:10px}
+  .final-h>div{display:flex;flex-direction:column;gap:4px}
+  .final-h img{width:64px;height:64px;object-fit:cover;border-radius:6px;flex:none}
+  .final-h.oculto img{filter:blur(5px) grayscale(1) brightness(.45)}
+  .eco-box img{width:100%;max-height:140px;object-fit:cover;border-radius:6px}
+  .fin-img{display:block;width:180px;height:180px;object-fit:cover;border-radius:10px;margin:0 auto 12px}
+  .interferencia img{width:180px;height:180px;object-fit:cover;border-radius:10px}
+  .portada-esc{position:absolute;inset:0;background:rgba(10,9,8,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;z-index:20;animation:fade .5s}
+  .portada-esc img{width:min(260px,70vw);height:min(260px,70vw);object-fit:cover;border-radius:12px}
+  .portada-esc strong{color:var(--light);letter-spacing:5px;font-size:18px;text-align:center}
+  #versus{background-size:cover;background-position:center;background-attachment:local}

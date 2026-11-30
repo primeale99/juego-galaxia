@@ -335,6 +335,7 @@ function pintarVersus(){
   h += '<button class="btn vfin" id="vsFin"' + (miTurno ? '' : ' disabled') + '>Terminar turno</button>';
   h += '<div class="vchat oculto" id="vsChat"><div class="vreac">' + REACCIONES.map(r => '<button data-r="' + r + '">' + r + '</button>').join('') + '</div>' + (VS.modo === 'red' ? '<div class="vchatin"><input id="vsMsg" maxlength="80" placeholder="Escribe algo…"><button class="btn" id="vsEnviar">Enviar</button></div>' : '') + '<div class="vchatlog">' + (VS.chat || []).slice(-6).map(m => '<div><b>' + esc(m.de) + ':</b> ' + esc(m.t) + '</div>').join('') + '</div></div>';
   $('versus').innerHTML = h;
+  if (IMG.vs_mesa) $('versus').style.backgroundImage = 'linear-gradient(rgba(20,18,16,.82),rgba(20,18,16,.9)),url(' + IMG.vs_mesa + ')';
   $('vsSalir').onclick = salirVersus;
   $('vsChatBtn').onclick = () => $('vsChat').classList.toggle('oculto');
   $('versus').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { enviarChat(b.dataset.r); $('vsChat').classList.add('oculto'); });
