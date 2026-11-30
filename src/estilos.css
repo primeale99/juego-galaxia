@@ -237,3 +237,20 @@
   .sc-st i{font-style:normal;font-size:14px}
   .sc-st i.up{color:#3a9a7a}.sc-st i.down{color:#c0504d}
   .modal.suceso>div{width:min(320px,86vw);max-width:none}
+
+  .codigo-nube{font-size:30px;letter-spacing:6px;text-align:center;background:var(--panel);border-radius:10px;padding:12px;margin:8px 0;color:var(--accent)}
+
+  /* ¡NUEVAS CARTAS! — las cartas entran volando al mazo */
+  .nuevas{position:absolute;inset:0;z-index:60;background:rgba(12,10,9,.92);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22%;gap:10px;overflow:hidden;animation:aparece .3s}
+  .nuevas strong{font-size:26px;letter-spacing:5px;color:#e8c766;animation:latido 1s ease-in-out infinite}
+  .nuevas small{color:var(--dim);letter-spacing:2px}
+  .nc-cielo{position:absolute;inset:0}
+  .nc-carta{position:absolute;left:50%;top:-140px;width:70px;height:100px;margin-left:-35px;border-radius:8px;background:linear-gradient(135deg,#1f3a5a,#0d1a2a);border:2px solid #e8c766;box-shadow:0 4px 12px rgba(0,0,0,.5);
+    animation:caeCarta .9s cubic-bezier(.3,.6,.4,1) forwards;animation-delay:calc(var(--i) * .17s);opacity:0}
+  .nc-carta::after{content:'✦';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#e8c766;font-size:26px}
+  @keyframes caeCarta{0%{opacity:1;transform:translate(var(--x),0) rotate(var(--r)) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(0,calc(100vh * .58)) rotate(0) scale(.6)}}
+  .nc-mazo{position:relative;width:84px;height:116px;margin-bottom:16px;animation:sacude .17s ease-in-out 9 .6s}
+  .nc-mazo div{position:absolute;inset:0;border-radius:8px;background:linear-gradient(135deg,#1f3a5a,#0d1a2a);border:2px solid #e8c766}
+  .nc-mazo div:nth-child(1){transform:translate(-4px,4px)}.nc-mazo div:nth-child(2){transform:translate(-2px,2px)}
+  @keyframes sacude{50%{transform:translateY(5px) scale(1.04)}}
+  @keyframes latido{50%{transform:scale(1.08)}}

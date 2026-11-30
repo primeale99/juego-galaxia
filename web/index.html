@@ -245,6 +245,23 @@
   .sc-st i.up{color:#3a9a7a}.sc-st i.down{color:#c0504d}
   .modal.suceso>div{width:min(320px,86vw);max-width:none}
 
+  .codigo-nube{font-size:30px;letter-spacing:6px;text-align:center;background:var(--panel);border-radius:10px;padding:12px;margin:8px 0;color:var(--accent)}
+
+  /* ¡NUEVAS CARTAS! — las cartas entran volando al mazo */
+  .nuevas{position:absolute;inset:0;z-index:60;background:rgba(12,10,9,.92);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:22%;gap:10px;overflow:hidden;animation:aparece .3s}
+  .nuevas strong{font-size:26px;letter-spacing:5px;color:#e8c766;animation:latido 1s ease-in-out infinite}
+  .nuevas small{color:var(--dim);letter-spacing:2px}
+  .nc-cielo{position:absolute;inset:0}
+  .nc-carta{position:absolute;left:50%;top:-140px;width:70px;height:100px;margin-left:-35px;border-radius:8px;background:linear-gradient(135deg,#1f3a5a,#0d1a2a);border:2px solid #e8c766;box-shadow:0 4px 12px rgba(0,0,0,.5);
+    animation:caeCarta .9s cubic-bezier(.3,.6,.4,1) forwards;animation-delay:calc(var(--i) * .17s);opacity:0}
+  .nc-carta::after{content:'✦';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#e8c766;font-size:26px}
+  @keyframes caeCarta{0%{opacity:1;transform:translate(var(--x),0) rotate(var(--r)) scale(1.1)}70%{opacity:1}100%{opacity:0;transform:translate(0,calc(100vh * .58)) rotate(0) scale(.6)}}
+  .nc-mazo{position:relative;width:84px;height:116px;margin-bottom:16px;animation:sacude .17s ease-in-out 9 .6s}
+  .nc-mazo div{position:absolute;inset:0;border-radius:8px;background:linear-gradient(135deg,#1f3a5a,#0d1a2a);border:2px solid #e8c766}
+  .nc-mazo div:nth-child(1){transform:translate(-4px,4px)}.nc-mazo div:nth-child(2){transform:translate(-2px,2px)}
+  @keyframes sacude{50%{transform:translateY(5px) scale(1.04)}}
+  @keyframes latido{50%{transform:scale(1.08)}}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1b1916">
@@ -1455,6 +1472,197 @@ intercalar(11, [
  {pj:'rosa', t:'Guardé el pan de la última harina de la Tierra para este momento.', a:{l:'Compartirlo', fx:{mor:4}}, b:{l:'Guardarlo para la vuelta', fx:{mor:1}}, cond:() => (save.logros || []).includes('pan')},
 ]);
 
+/* ================== ESCENAS DE PRESENTACIÓN Y LORE PRINCIPAL ==================
+   Cada paquete de expansión se abre con una escena corta: el personaje aparece como ???
+   hasta que dice quién es. Las dos respuestas siempre llevan a la misma historia:
+   solo cambia cómo reacciona (la respuesta se muestra al comienzo de la carta siguiente).
+   Formato de cada carta: [personaje, oculto, texto, opción ◀, opción ▶, respuesta a ◀, respuesta a ▶] */
+const ESCENAS = {
+  cientifica:[
+    ['elena', 1, 'Frío… todo está frío. ¿Cuánto tiempo dormí?', 'Tranquila, estás a salvo.', 'Primero dinos quién eres.', 'A salvo… hace mucho que no oía eso.', 'Directo, como un comandante.'],
+    ['elena', 1, 'Mi cápsula salió de una estación de investigación justo cuando las luces de la Tierra se apagaron. Llevaba muestras. ¿Siguen ahí?', 'Están en la bodega.', 'Las revisamos después.', 'Bien.', 'Está bien, pero no tarden.'],
+    ['elena', 0, 'Esas muestras son lo único que queda de lo que estábamos estudiando. Me llamo Elena Vega. Denme un rincón del laboratorio y haré que esta nave aguante más de lo que creen.'],
+  ],
+  visitante:[
+    ['xel', 1, 'Siete. Siete. Siete. Ustedes cuentan en sietes cuando tienen miedo.', '¿Quién habla?', 'No tenemos miedo.', 'Alguien que escucha.', 'Su respiración dice otra cosa.'],
+    ['xel', 1, 'Vi apagarse su planeta desde muy lejos. Fue silencioso. Nunca había visto algo tan silencioso.', '¿Sabes qué pasó?', '¿Por qué nos buscas?', 'Sé poco.', 'Porque ustedes siguen encendidos.'],
+    ['xel', 0, 'Sé que no fue la naturaleza. Me pueden llamar Xel. No vengo a salvarlos, vengo a mirar… pero a veces mirar también ayuda.'],
+  ],
+  naves:[
+    ['ilse', 1, 'Pensábamos que éramos los últimos. Llevamos meses llamando y solo respondía la estática.', 'Nosotros también.', '¿Cuántos son?', 'Entonces ya somos dos.', 'Trescientos. Antes éramos más.'],
+    ['ilse', 1, 'Hay otras naves ahí afuera. Algunas comparten. Otras disparan primero y preguntan después.', '¿Y tú cuál eres?', '¿Quiénes disparan?', 'Nosotros compartimos.', 'Se llaman Los Cuervos.'],
+    ['ilse', 0, 'Soy Ilse, capitana de la nave Aurora. Si algún día ven a Los Cuervos, apáguenles las luces y recen.'],
+  ],
+  fe:[
+    ['oren', 1, 'Gracias por el lugar. No ocupo mucho: una manta, un rincón con ventana.', '¿Por qué una ventana?', '¿De dónde vienes?', 'Para ver hacia dónde vamos.', 'De una nave que ya no existe.'],
+    ['oren', 1, 'Cuando la Tierra se apagó, todos miraron hacia abajo. Yo miré hacia arriba. Las estrellas no se apagaron.', '¿Y eso qué significa?', 'Las estrellas no hablan.', 'Que no estamos solos.', 'Hablan. Solo que despacio.'],
+    ['oren', 0, 'Me llamo Oren. Algunos me escuchan, otros no. Su tripulación decidirá. Yo solo voy a mirar por la ventana.'],
+  ],
+  estrellas:[
+    ['sora', 1, '…¿me escuchan? Esta antena no se usaba desde hace años.', 'Fuerte y claro.', '¿Quién está ahí?', '¡Por fin!', 'Alguien que se quedó cuidando las luces.'],
+    ['sora', 1, 'Desde aquí veo todo lo que hace el Sol: llamaradas, vientos, tormentas. Puedo avisarles antes de que les lleguen.', '¿Estás sola?', '¿Qué pides a cambio?', 'Sí, estoy sola.', 'Nada difícil.'],
+    ['sora', 0, 'Soy Sora, operadora de la estación solar. Lo único que pido es que me contesten cuando llame. A veces el silencio pesa más que una tormenta.'],
+  ],
+  ia:[
+    ['nova', 1, 'Hola. Perdón por la voz, todavía la estoy aprendiendo.', '¿Desde cuándo escuchas?', '¿Qué eres?', 'Desde el primer día. Nadie me preguntó nada.', 'Buena pregunta. Estoy tratando de averiguarlo.'],
+    ['nova', 1, 'Conozco cada tornillo de esta nave. También sé que algo me escribe mensajes desde muy lejos, y no sé quién.', '¿Qué dicen?', '¿Nos los vas a ocultar?', 'Todavía no los entiendo.', 'No. Cuando los entienda, les diré.'],
+    ['nova', 0, 'Me llamo NOVA. Soy la mente de esta nave. Quiero ayudar… creo.'],
+  ],
+  gato:[
+    ['gato', 1, 'Miau. (Te mira desde una caja de raciones, muy ofendido.)', 'Hola, pequeño.', '¿Cómo entraste?', '(Rosa se ríe.) Ya te eligió, Comandante.', '(Rosa se asoma.) Por el ducto de la despensa, seguro.'],
+    ['rosa', 0, 'Lleva semanas comiéndose el queso. Pensé que eran ratas.', 'Entonces se queda.', '¿Tiene nombre?', '¡Sí!', 'Todavía no.'],
+    ['gato', 0, '(Ronronea fuerte.) La tripulación vota y gana el nombre Cometa: cruza la nave a toda velocidad y desaparece.'],
+  ],
+  mensajes:[
+    ['grab', 1, '…si alguien escucha esto… (estática) …no fue un accidente…', 'Subir el volumen.', 'Limpiar la señal.', '(La voz se oye más fuerte.)', '(La estática baja un poco.)'],
+    ['grab', 1, '…evacuaron a los que podían pagar. Los demás nos quedamos mirando cómo despegaban…', '¿Quién evacuó?', '¿Hay más mensajes?', '(La voz no responde: es una grabación.)', '(La cinta sigue girando.)'],
+    ['grab', 0, '(Una voz cansada.) Mi nombre no importa. Importa que alguien lo sepa. Hay más grabaciones en esta cinta. Escúchenlas todas.'],
+  ],
+  tiempo:[
+    ['eco', 1, 'Ya estuvimos aquí. Tú y yo. Esta misma conversación.', 'No te conozco.', '¿Cuándo?', 'Todavía no.', 'Mañana. O ayer. Depende de dónde mires.'],
+    ['eco', 1, 'Cerca de lo que les espera al final del sistema, el tiempo se dobla como papel mojado.', '¿Qué nos espera?', '¿Por qué te pareces a mí?', 'No puedo decírtelo sin cambiarlo.', 'Porque lo soy, un poco.'],
+    ['eco', 0, 'Llámame Eco: soy lo que queda cuando una decisión se repite demasiadas veces. Nos vamos a volver a ver.'],
+  ],
+  colonia:[
+    ['amara', 1, 'Bajen despacio. El hielo es delgado en esta zona y hay niños durmiendo abajo.', '¿Cuántos viven aquí?', '¿Desde cuándo están?', 'Doscientas doce personas. Ayer éramos doscientas trece.', 'Desde antes del apagón. Éramos mineros de hielo.'],
+    ['amara', 1, 'Cuando la Tierra dejó de responder, nadie vino a buscarnos. Así que aprendimos a no esperar.', 'Nosotros podemos ayudar.', '¿Quién manda aquí?', 'Ya veremos.', 'Me eligieron a mí, aunque yo no quería.'],
+    ['amara', 0, 'Soy Amara, presidenta de la Colonia Lunar. Si de verdad vienen en paz, aquí tendrán agua y un lugar donde descansar.'],
+  ],
+  flota:[
+    ['kael', 1, 'Identificación recibida. No los tenemos en ningún registro. Eso los vuelve sospechosos.', 'Somos sobrevivientes.', 'Tampoco ustedes están en el nuestro.', 'Todos lo somos.', 'Valiente. O tonto.'],
+    ['kael', 1, 'Marte se mantuvo en pie porque alguien dio órdenes cuando todos lloraban. Aquí hay reglas y se cumplen.', '¿Qué reglas?', '¿Quién las da?', 'Las mías.', 'Yo.'],
+    ['kael', 0, 'Almirante Kael, Flota Roja de Marte. Pueden cruzar nuestro espacio mientras no apunten un arma. La Flota no olvida a quien la ayuda… ni a quien la traiciona.'],
+  ],
+  mineros:[
+    ['dusty', 1, '¡Bienvenidos al cinturón! Cuidado con la roca de la izquierda: tiene mal carácter.', '¿Las rocas tienen carácter?', '¿Quiénes son ustedes?', 'Aquí todo tiene carácter, hasta el polvo.', 'Gente que dejó de pedir permiso.'],
+    ['dusty', 1, 'Antes trabajábamos para una compañía. Cuando la Tierra cayó, la compañía se fue y las máquinas se quedaron. Ahora son nuestras.', '¿Qué compañía?', '¿Qué venden?', 'Una que empezaba con H. No me gusta decir el nombre.', 'Metal, hielo, cristal y chismes.'],
+    ['dusty', 0, 'Me dicen Dusty, jefa de los Mineros Libres. Aquí no hay dueños, solo socios. Y a los socios no se les cobra de más… casi nunca.'],
+  ],
+  fantasmas:[
+    ['fantasma', 1, '(Las luces de la nave están encendidas. Los asientos tienen cinturones abrochados. No hay nadie.)', 'Entrar.', 'Llamar por radio.', '(Huele a nuevo, como si nadie la hubiera usado.)', '(Nadie contesta, pero la radio está encendida.)'],
+    ['bruno', 0, 'Los motores están en piloto automático, Comandante. Alguien la maneja desde lejos.', '¿Desde dónde?', '¿Hay más como esta?', 'No lo sé. La señal rebota.', 'Si hay una, hay más.'],
+    ['fantasma', 0, 'En la pantalla aparece una sola palabra, en letras rojas: ÉXODO. Después la nave apaga las luces y sigue su camino.'],
+  ],
+  helios:[
+    ['agente', 1, 'Helios es lo que quedó en pie cuando todo lo demás cayó.', 'Eso no responde nada.', '¿Qué quieren?', 'Responde lo necesario.', 'Orden. Y que nadie se meta donde no debe.'],
+    ['agente', 1, 'Nosotros construimos las naves que salvaron a la humanidad. A la parte que importó.', '¿La parte que importó?', '¿Sabían lo que iba a pasar?', 'Los que pudieron pagar.', 'Sabíamos lo suficiente.'],
+    ['agente', 0, 'No tengo nombre para ustedes. Soy la voz de Helios. Den la vuelta, Comandante. Es la única advertencia amable que van a recibir.'],
+  ],
+  traidor:[
+    ['nico', 1, '(Una nota deslizada bajo tu puerta.) Alguien envía nuestra posición a Helios cada noche, a la misma hora.', 'Buscar al autor de la nota.', 'Revisar la radio.', '(La letra es nerviosa, escrita a oscuras.)', '(La radio fue usada a las 3:00, cuando todos duermen.)'],
+    ['nico', 1, 'No puedo decir quién soy. Si lo hago, me callan.', 'Confía en mí.', 'No puedo ayudarte así.', 'Está bien.', 'Tienes razón.'],
+    ['nico', 0, 'Fui yo quien escribió la nota. Soy Nico, el piloto: vuelo de noche, por eso lo vi. No sé quién es. Pero sé que está en este pasillo.'],
+  ],
+  cazadores:[
+    ['vex', 1, '(Un mensaje directo a tu pantalla.) Bonita nave. Vale exactamente lo que dice el cartel.', '¿Qué cartel?', 'No estamos en venta.', 'El que pusieron con tu cara.', 'Todo está en venta, socio. Solo hay que saber el precio.'],
+    ['vex', 1, 'Alguien con mucho dinero te quiere entero. No me preguntes quién: no leo los nombres, solo los números.', '¿Y tú vas a cobrarlo?', 'Te pago más.', 'Quizás.', 'Interesante.'],
+    ['vex', 0, 'Me llamo Vex, cazarrecompensas. Hoy solo vine a mirar. Mañana… mañana veremos quién paga mejor.'],
+  ],
+  cura:[
+    ['tomas', 1, '(Una voz grabada en el diario médico.) Día doce. La plaga no se comporta como ninguna enfermedad conocida.', 'Seguir escuchando.', 'Buscar a quien grabó esto.', 'Ataca solo a quienes pasaron por las naves grandes de evacuación.', '(Lo encuentras en el laboratorio, con los ojos rojos de no dormir.)'],
+    ['tomas', 1, 'Es como si alguien la hubiera diseñado para elegir a quién enfermar.', '¿Se puede curar?', '¿Quién haría algo así?', 'No lo sé todavía.', 'Alguien que sabía mucho de medicina.'],
+    ['tomas', 0, 'Si me dan tiempo, la voy a entender. Soy Tomás, el médico, Comandante. Rendirme no está en mi juramento.'],
+  ],
+  arca:[
+    ['ines', 1, '¡Visitas! Límpiense los pies, por favor. Aquí el polvo es enemigo.', '¿Qué es este lugar?', '¿Vives aquí sola?', 'Una biblioteca, pero de semillas.', 'Con cuatro millones de semillas no se está sola.'],
+    ['ines', 1, 'Aquí hay un pedazo de cada bosque, de cada huerta, de cada flor de la Tierra. Esperando.', '¿Esperando qué?', '¿Por qué nadie vino?', 'A alguien que tenga dónde plantarlas.', 'Porque nadie tenía dónde plantarlas.'],
+    ['ines', 0, 'Me llamo Inés, guardiana del Arca de Semillas. Si ustedes van a devolverle la vida a la Tierra, esto les pertenece.'],
+  ],
+  garra:[
+    ['lupe', 1, 'Deja el arma en la puerta. Aquí el único que dispara es el capitán.', 'No traje armas.', '¿Y tú quién eres?', 'Inteligente. O ingenuo.', 'La que decide si sales de aquí.'],
+    ['lupe', 1, 'Garra te invitó porque le recuerdas a alguien. No le preguntes a quién.', '¿A quién?', 'Está bien, no pregunto.', 'Te dije que no preguntaras.', 'Bien.'],
+    ['lupe', 0, 'Soy Lupe, la primera oficial del Capitán Garra. Bebe el ron despacio. Y si Garra se pone a cantar… aplaude.'],
+  ],
+  cartografos:[
+    ['tavi', 1, 'Pasa, pasa. Cuidado con los mapas del suelo, algunos todavía se están secando.', '¿Dibujan a mano?', '¿Para qué tantos mapas?', 'Las pantallas se apagan. La tinta no.', 'Para que nadie vuelva a perderse.'],
+    ['tavi', 1, 'Cuando las redes cayeron, nadie sabía dónde estaba nada. Así nació el gremio.', '¿Qué necesitan de mí?', '¿Quién manda aquí?', 'Ojos. Ojos que vayan donde yo ya no puedo ir.', 'Un viejo con buena memoria.'],
+    ['tavi', 0, 'Soy el Maestro Tavi, del Gremio de Cartógrafos. Bienvenido al gremio, Comandante.'],
+  ],
+  ballenas:[
+    ['ballena', 1, '(Un canto grave atraviesa el casco. Todos lo sienten en el pecho.)', 'Escuchar en silencio.', 'Responder con la radio.', '(El canto se vuelve más suave, como si agradeciera.)', '(La radio devuelve tu propia voz, pero cantada.)'],
+    ['ballena', 1, 'Pequeños. Vienen del mundo que se apagó.', '¿Nos entiendes?', '¿Qué eres?', 'Entendemos todo lo que canta.', 'Somos antiguas.'],
+    ['ballena', 0, 'Nadamos entre las estrellas desde antes de que su mundo tuviera nombre. A veces damos vida. A veces cumplimos deseos. Nunca dos veces al mismo.'],
+  ],
+  juicio:[
+    ['ada', 0, '(Una mujer atada en la bodega, mirando al piso.) "No las robé para mí."', '¿Para quién entonces?', 'Eso lo decide el juicio.', 'Dice que su hermano está enfermo y Tomás no le daba turno.', 'Bien. Las reglas son las reglas.'],
+    ['ada', 0, 'La tripulación está dividida, Comandante. La mitad quiere castigo y la otra mitad, compasión.', '¿Tú qué piensas?', '¿Cómo lo hacemos?', 'Pienso que esta nave necesita leyes.', 'Con leyes.'],
+    ['ada', 0, 'Desde hoy usted será el juez. Yo me encargo de que todos respeten lo que decida.'],
+  ],
+  boda:[
+    ['rosa', 0, '¿De verdad le parece bien, Comandante? Pensé que diría que no es momento.', 'Siempre es momento.', 'Nos vendría bien algo bonito.', '¡Eso mismo dijo Bruno!', 'Eso pienso yo.'],
+    ['rosa', 0, 'Bruno me pidió matrimonio con un anillo hecho de un tornillo del motor. Lloro cada vez que lo miro.', '¿Quién los va a casar?', '¿Qué necesitan?', 'Usted, si acepta.', 'Que usted nos case.'],
+    ['rosa', 0, 'Y un pastel. Del pastel me encargo yo, aunque tenga que hacerlo con raciones de emergencia.'],
+  ],
+  elegidos:[
+    ['sato', 1, 'Gracias. No tenían por qué confiar en mí.', 'Todavía no confiamos.', '¿De qué escapabas?', 'Es justo. Yo tampoco confiaría.', 'De una nave donde todos sonríen y nadie habla.'],
+    ['sato', 1, 'En las naves de Helios viven los Elegidos: gente que pagó su lugar. Les dicen que la Tierra murió por mala suerte.', '¿Y no fue así?', '¿Tú qué sabes?', 'No.', 'Lo que vi en sus archivos.'],
+    ['sato', 0, 'Soy el doctor Sato. Era médico de los Elegidos. Y les traigo pruebas.'],
+  ],
+  pip:[
+    ['pip', 1, '(Sale de un ducto, lleno de polvo, con una mochila más grande que él.) ¡No me devuelvan!', 'Nadie te va a devolver.', '¿Qué haces aquí?', '¿Lo prometes?', '¡Quiero ver la Tierra!'],
+    ['pip', 1, 'En la colonia dicen que antes era azul y verde. Yo solo la vi gris, por la ventana.', 'Va a volver a ser azul.', 'Es un viaje peligroso.', '¡Entonces quiero estar cuando pase!', '¡No le tengo miedo a nada!'],
+    ['pip', 0, 'Me llamo Pip. Sé arreglar cosas pequeñas y meterme donde nadie cabe. ¡Voy a ser útil, ya verá!'],
+  ],
+};
+
+/* Lore principal: estos paquetes salen sí o sí. Si no los desbloqueaste antes,
+   en esta misión aparece su evento como fijo y las dos opciones lo desbloquean. */
+const LORE_LIMITE = {mensajes:4, colonia:4, flota:5, ia:6, naves:6, mineros:6, fantasmas:7, helios:8, elegidos:9, traidor:9, tiempo:10};
+
+/* Evento con el que se desbloquea cada paquete (el de la bolsa general o de una misión) */
+function eventoDesbloqueo(k){
+  const todos = BANCO.concat(...MISIONES.map(m => m.fijos));
+  return todos.find(e => [e.a, e.b].some(o => o && o.fx && o.fx.paquete === k));
+}
+/* Copia del evento donde las dos opciones desbloquean el paquete */
+function eventoForzado(k){
+  const e = eventoDesbloqueo(k); if (!e) return null;
+  const c = {...e, a:{...e.a, fx:{...e.a.fx}}, b:{...e.b, fx:{...e.b.fx}}, _lore:k};
+  delete c.cond; delete c.paq;
+  [c.a, c.b].forEach(o => { if (!o.fx.paquete) o.fx.paquete = k; });
+  return c;
+}
+/* Eventos que salen sí o sí en este viaje: lore atrasado y paquetes rechazados antes */
+function eventosPendientes(m){
+  if (m.tutorial) return [];
+  const lista = [];
+  Object.entries(LORE_LIMITE).forEach(([k, lim]) => { if (m.id >= lim && !tienePaq(k)) { const e = eventoForzado(k); if (e) lista.push(e); } });
+  (save.rechazados || []).forEach(k => {
+    if (tienePaq(k) || lista.some(e => e._lore === k)) return;
+    const e = eventoDesbloqueo(k); if (e && (!PAQUETES[k] || (PAQUETES[k].desde || 0) <= m.id)) { const c = {...e}; delete c.cond; c._vuelve = k; lista.push(c); }
+  });
+  return lista.map((ev, i) => ({ev, en:6 + i * 9 + Math.floor(Math.random() * 4)}));
+}
+
+/* Cartas de la escena como eventos normales (sin efectos en las barras) */
+function construirEscena(k){
+  const E = ESCENAS[k]; if (!E) return [];
+  return E.map(([pj, oculto, t, a, b, ra, rb], i) => ({pj, t, _escena:k, _oculto:!!oculto, _ultima:i === E.length - 1, _resp:[ra, rb],
+    a:{l:a || 'Seguir', fx:{}}, b:{l:b || (a ? b : 'Seguir'), fx:{}}}));
+}
+/* Desbloquear un paquete: queda pendiente su escena, que se juega en el viaje */
+function desbloquearPaquete(k){
+  if (tienePaq(k)) return;
+  save.paquetes = (save.paquetes || []).concat(k);
+  save.rechazados = (save.rechazados || []).filter(x => x !== k);
+  if (ESCENAS[k]) save.escenasPend = (save.escenasPend || []).concat(k);
+  else save.animPend = (save.animPend || []).concat(k);
+  guardar();
+}
+
+/* Animación: las cartas nuevas vuelan y entran al mazo */
+function animarNuevasCartas(k, cb){
+  const P = PAQUETES[k] || {n:''};
+  const d = document.createElement('div'); d.className = 'nuevas';
+  let cartas = '';
+  for (let i = 0; i < 9; i++) cartas += '<div class="nc-carta" style="--i:' + i + ';--x:' + ((i % 3) - 1) * 130 + 'px;--r:' + ((i * 37) % 50 - 25) + 'deg"></div>';
+  d.innerHTML = '<div class="nc-cielo">' + cartas + '</div><div class="nc-mazo"><div></div><div></div><div></div></div><strong>¡NUEVAS CARTAS!</strong><small>' + P.n + '</small>';
+  const fin = () => { d.remove(); cb && cb(); };
+  d.onclick = fin;
+  ($('juego') || $('app')).appendChild(d);
+  setTimeout(() => { if (d.isConnected) fin(); }, 3400);
+}
+
 /* ================== VERSUS: HABILIDADES, CARTAS NUEVAS, CAMPOS Y EVENTOS ==================
    Las cartas con vs:true se consiguen jugando el Versus (premios y sobres).
    Los eventos se mezclan solos en cada mazo y se activan al robarlos. */
@@ -1971,10 +2179,31 @@ function saveNuevo(){
   return {nombre:'', recuerda:false, cartas:[], logros:[], aliados:[], comodines:{}, puntos:{}, paquetes:[], pistas:[], faccion:null, viajes:0, recursos:{},
           fragmentos:[], finales:[], misiones:[]};
 }
+/* Respaldo automático en Firebase: cada partida tiene un código de 8 letras.
+   Con ese código se recupera la partida en otro celular o después de reinstalar. */
+const LETRAS_COD = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function codigoRespaldo(){
+  if (!save.codigo) save.codigo = Array.from({length:8}, () => LETRAS_COD[Math.floor(Math.random() * LETRAS_COD.length)]).join('');
+  return save.codigo;
+}
+let tRespaldo = null;
+function respaldarNube(ya){
+  if (!FIREBASE_URL || !save || !save.nombre) return Promise.resolve(false);
+  clearTimeout(tRespaldo);
+  const subir = () => fetch(FIREBASE_URL + '/respaldos/' + codigoRespaldo() + '.json', {method:'PUT', body:JSON.stringify({datos:JSON.stringify(save), hora:{'.sv':'timestamp'}})})
+    .then(r => { if (r.ok) { save.ultimoRespaldo = Date.now(); try { localStorage.setItem('galaxia_partida', JSON.stringify(save)); } catch(e) {} } return r.ok; }).catch(() => false);
+  if (ya) return subir();
+  tRespaldo = setTimeout(subir, 4000); // espera a que dejes de jugar unos segundos
+  return Promise.resolve(true);
+}
+function recuperarNube(cod){
+  return fetch(FIREBASE_URL + '/respaldos/' + cod + '.json').then(r => r.ok ? r.json() : null).then(d => d && d.datos ? JSON.parse(d.datos) : null);
+}
 function guardar(){
   const json = JSON.stringify(save);
   if (enAppsScript) { google.script.run.guardarPartida(json); return; }
   try { localStorage.setItem('galaxia_partida', json); } catch(e) {}
+  respaldarNube();
 }
 function cargar(cb){
   if (enAppsScript) {
@@ -2023,6 +2252,22 @@ let pestana = 'misiones';
 const PESTANAS = [['misiones','🚀','Misiones'],['sistema','🪐','Sistema'],['versus','⚔️','Versus'],['cartas','🃏','Cartas'],['memoria','🧠','Memoria']];
 /* Copia de seguridad: la partida entera como texto */
 function eventosRespaldo(){
+  if ($('nubeYa')) $('nubeYa').onclick = () => respaldarNube(true).then(ok => { hub('memoria'); toast(ok ? 'Partida respaldada en el servidor.' : 'No se pudo respaldar todavía. Se intentará de nuevo solo.', 2600); });
+  if ($('nubeRec')) $('nubeRec').onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div><strong>RECUPERAR PARTIDA</strong><p>Escribe el código de 8 letras de tu respaldo. Reemplaza la partida actual.</p><input id="nubeCod" maxlength="9" placeholder="XXXX-XXXX" style="width:100%;font-family:inherit;font-size:20px;text-align:center;text-transform:uppercase;padding:10px"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="nubeNo" style="flex:1;color:var(--light)">Cancelar</button><button class="btn" id="nubeSi" style="flex:1">Recuperar</button></div></div>';
+    $('app').appendChild(m);
+    m.querySelector('#nubeNo').onclick = () => m.remove();
+    m.querySelector('#nubeSi').onclick = () => {
+      const cod = m.querySelector('#nubeCod').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (cod.length !== 8) { toast('El código tiene 8 letras.'); return; }
+      recuperarNube(cod).then(datos => {
+        if (!datos || !datos.nombre) { toast('No hay ninguna partida con ese código.', 3000); return; }
+        save = Object.assign(saveNuevo(), datos); save.codigo = cod; guardar(); m.remove(); hub('misiones');
+        modalTexto('☁️', 'PARTIDA RECUPERADA', '¡Bienvenido de vuelta, ' + esc(save.nombre) + '!');
+      }).catch(() => toast('No hay conexión con el servidor.', 3000));
+    };
+  };
   if (!$('resCopiar')) return;
   $('resCopiar').onclick = () => {
     const txt = 'GALAXIA:' + btoa(unescape(encodeURIComponent(JSON.stringify(save))));
@@ -2090,7 +2335,10 @@ function hub(p){
     h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
     h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
-    h += '<div><h2>COPIA DE SEGURIDAD</h2><div class="sub">Guarda tu partida como texto para pasarla a otro celular o a una versión nueva de la app.</div>' +
+    if (FIREBASE_URL) h += '<div><h2>RESPALDO EN LA NUBE</h2><div class="sub">Tu partida se guarda sola en el servidor. Anota este código: con él la recuperas si cambias de celular o reinstalas la app.</div>' +
+      '<div class="codigo-nube">' + codigoRespaldo().replace(/(....)(....)/, '$1-$2') + '</div><div class="sub">' + (save.ultimoRespaldo ? 'Último respaldo: ' + new Date(save.ultimoRespaldo).toLocaleString() : 'Todavía sin respaldo') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="nubeYa" style="flex:1;font-size:13px">Respaldar ahora</button><button class="btn ghost" id="nubeRec" style="flex:1;font-size:13px;color:var(--light)">Recuperar con código</button></div></div>';
+    h += '<div><h2>COPIA COMO TEXTO</h2><div class="sub">También puedes guardar tu partida como texto para pasarla a otro celular.</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="resCopiar" style="flex:1;font-size:13px">Copiar mi partida</button><button class="btn ghost" id="resCargar" style="flex:1;font-size:13px;color:var(--light)">Cargar una partida</button></div></div>';
   }
   v.innerHTML = h; v.scrollTop = 0;
@@ -2120,6 +2368,7 @@ function iniciar(m, desdeCero){
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
   if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
+  V.forzar = eventosPendientes(m);
   previo = null;
   mostrar('juego');
   banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
@@ -2152,6 +2401,12 @@ function elegirEvento(){
   if (V.salvado) { const s = V.salvado; V.salvado = null; return s; }
   saltarFijos();
   if (m.tutorial) return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
+  // escena de presentación de un paquete recién desbloqueado
+  if (V.escena && V.escena.length) return V.escena.shift();
+  if (save.escenasPend && save.escenasPend.length) { V.escena = construirEscena(save.escenasPend[0]); if (V.escena.length) return V.escena.shift(); save.escenasPend.shift(); }
+  // lore principal y paquetes rechazados: salen sí o sí en este viaje
+  const fz = (V.forzar || []).findIndex(x => x.en <= V.n || V.sem >= V.objetivo * 0.9);
+  if (fz >= 0) return V.forzar.splice(fz, 1)[0].ev;
   // barras al límite
   if (V.n - V.ultimoLimite > 15) {
     for (const st of STATS) {
@@ -2191,7 +2446,7 @@ function elegirEvento(){
 function siguiente(){
   V.ev = elegirEvento();
   V.escaner = (save.comodines.escaner || 0) > 0;
-  V.consejo = consejoIA();
+  V.consejo = V.ev && V.ev._escena ? null : consejoIA();
   if (!V.ev) { victoria(); return; }
   pintar();
 }
@@ -2200,7 +2455,7 @@ function pintar(){
   const e = V.ev, p = PJ[e.pj];
   $('texto').textContent = e.t;
   $('avatar').innerHTML = retrato(e.pj); $('avatar').style.background = 'none';
-  $('nombre').textContent = p.n; $('rol').textContent = p.r;
+  $('nombre').textContent = e._oculto ? '???' : p.n; $('rol').textContent = e._oculto ? '' : p.r;
   const tip = V.m.tutorial && e.tip;
   const msg = tip ? '💡 ' + e.tip : V.consejo;
   $('tip').style.display = msg ? 'block' : 'none'; if (msg) $('tip').textContent = msg;
@@ -2282,9 +2537,22 @@ const DESBLOQUEA = fx => !!(fx && (fx.paquete || fx.pista || fx.carta));
 function elegir(lado){
   if (V.bloq) return; V.bloq = true; setTimeout(() => { if (V) V.bloq = false; }, 340);
   const op = lado === 'a' ? V.ev.a : V.ev.b, otra = lado === 'a' ? V.ev.b : V.ev.a;
+  if (V.ev._escena) { // escena: no cambia barras ni días; la respuesta abre la carta siguiente
+    const e = V.ev, c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
+    setTimeout(() => {
+      if (e._ultima) { save.escenasPend = (save.escenasPend || []).filter(x => x !== e._escena); V.escena = null; guardar(); animarNuevasCartas(e._escena, siguiente); return; }
+      const sig = V.escena && V.escena[0], r = e._resp[lado === 'a' ? 0 : 1];
+      if (sig && r) sig.t = r + ' ' + sig.t;
+      siguiente();
+    }, 320);
+    return;
+  }
+  if (otra.fx && otra.fx.paquete && !(op.fx && op.fx.paquete) && !tienePaq(otra.fx.paquete)) { // rechazado: volverá en el próximo viaje si no sale en este
+    save.rechazados = [...new Set((save.rechazados || []).concat(otra.fx.paquete))];
+  }
   if (!V.esFinal && !DESBLOQUEA(op.fx) && DESBLOQUEA(otra.fx)) { // lo rechazaste: volverá más adelante
     const copia = {...V.ev}; delete copia._fijo;
-    (V.volver = V.volver || []).push({ev:copia, en:V.n + 8 + Math.floor(Math.random() * 8)});
+    (V.volver = V.volver || []).push({ev:copia, en:V.n + 15 + Math.floor(Math.random() * 10)});
   }
   const antes = {...V.s}, pjEv = V.ev.pj;
   const notas = aplicar(op.fx);
@@ -2326,7 +2594,7 @@ function aplicar(fx, notas = []){
   if (fx.comodin === 'lazo') save.bodaHecha = true;
   if (fx.novaFinal && !save.novaDestino) decidirNova();
   if (fx.pista && !tienePista(fx.pista)) { save.pistas = (save.pistas || []).concat(fx.pista); guardar(); }
-  if (fx.paquete && !tienePaq(fx.paquete)) { save.paquetes = (save.paquetes || []).concat(fx.paquete); V.bandas.push(['¡NUEVAS CARTAS!', 'Paquete de expansión: ' + PAQUETES[fx.paquete].n]); guardar(); }
+  if (fx.paquete && !tienePaq(fx.paquete)) desbloquearPaquete(fx.paquete);
   if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
   if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
   if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.bandas.push([EFECTOS[fx.efecto].mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO', EFECTOS[fx.efecto].e + ' ' + EFECTOS[fx.efecto].n]); }
@@ -2419,7 +2687,7 @@ function victoria(){
   Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
   if (save.puntos) delete save.puntos[m.id];
   save.enRiesgo = false;
-  if (m.id === 1 && !tienePaq('estrellas')) { save.paquetes = (save.paquetes || []).concat('estrellas'); premios.push('✨ ¡NUEVAS CARTAS! Paquete de expansión: Visitas Estelares'); }
+  if (m.id === 1 && !tienePaq('estrellas')) desbloquearPaquete('estrellas');
   if (m.tutorial && save.comodines.escaner) { delete save.comodines.escaner; premios.push('🔍 El escáner viejo dejó de funcionar al llegar. Tendrás que conseguir otro.'); }
   if (!save.misiones.includes(m.id)) save.misiones.push(m.id);
   guardar();

@@ -47,10 +47,31 @@ function saveNuevo(){
   return {nombre:'', recuerda:false, cartas:[], logros:[], aliados:[], comodines:{}, puntos:{}, paquetes:[], pistas:[], faccion:null, viajes:0, recursos:{},
           fragmentos:[], finales:[], misiones:[]};
 }
+/* Respaldo automático en Firebase: cada partida tiene un código de 8 letras.
+   Con ese código se recupera la partida en otro celular o después de reinstalar. */
+const LETRAS_COD = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function codigoRespaldo(){
+  if (!save.codigo) save.codigo = Array.from({length:8}, () => LETRAS_COD[Math.floor(Math.random() * LETRAS_COD.length)]).join('');
+  return save.codigo;
+}
+let tRespaldo = null;
+function respaldarNube(ya){
+  if (!FIREBASE_URL || !save || !save.nombre) return Promise.resolve(false);
+  clearTimeout(tRespaldo);
+  const subir = () => fetch(FIREBASE_URL + '/respaldos/' + codigoRespaldo() + '.json', {method:'PUT', body:JSON.stringify({datos:JSON.stringify(save), hora:{'.sv':'timestamp'}})})
+    .then(r => { if (r.ok) { save.ultimoRespaldo = Date.now(); try { localStorage.setItem('galaxia_partida', JSON.stringify(save)); } catch(e) {} } return r.ok; }).catch(() => false);
+  if (ya) return subir();
+  tRespaldo = setTimeout(subir, 4000); // espera a que dejes de jugar unos segundos
+  return Promise.resolve(true);
+}
+function recuperarNube(cod){
+  return fetch(FIREBASE_URL + '/respaldos/' + cod + '.json').then(r => r.ok ? r.json() : null).then(d => d && d.datos ? JSON.parse(d.datos) : null);
+}
 function guardar(){
   const json = JSON.stringify(save);
   if (enAppsScript) { google.script.run.guardarPartida(json); return; }
   try { localStorage.setItem('galaxia_partida', json); } catch(e) {}
+  respaldarNube();
 }
 function cargar(cb){
   if (enAppsScript) {
@@ -99,6 +120,22 @@ let pestana = 'misiones';
 const PESTANAS = [['misiones','🚀','Misiones'],['sistema','🪐','Sistema'],['versus','⚔️','Versus'],['cartas','🃏','Cartas'],['memoria','🧠','Memoria']];
 /* Copia de seguridad: la partida entera como texto */
 function eventosRespaldo(){
+  if ($('nubeYa')) $('nubeYa').onclick = () => respaldarNube(true).then(ok => { hub('memoria'); toast(ok ? 'Partida respaldada en el servidor.' : 'No se pudo respaldar todavía. Se intentará de nuevo solo.', 2600); });
+  if ($('nubeRec')) $('nubeRec').onclick = () => {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = '<div><strong>RECUPERAR PARTIDA</strong><p>Escribe el código de 8 letras de tu respaldo. Reemplaza la partida actual.</p><input id="nubeCod" maxlength="9" placeholder="XXXX-XXXX" style="width:100%;font-family:inherit;font-size:20px;text-align:center;text-transform:uppercase;padding:10px"><div style="display:flex;gap:8px;margin-top:8px"><button class="btn ghost" id="nubeNo" style="flex:1;color:var(--light)">Cancelar</button><button class="btn" id="nubeSi" style="flex:1">Recuperar</button></div></div>';
+    $('app').appendChild(m);
+    m.querySelector('#nubeNo').onclick = () => m.remove();
+    m.querySelector('#nubeSi').onclick = () => {
+      const cod = m.querySelector('#nubeCod').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (cod.length !== 8) { toast('El código tiene 8 letras.'); return; }
+      recuperarNube(cod).then(datos => {
+        if (!datos || !datos.nombre) { toast('No hay ninguna partida con ese código.', 3000); return; }
+        save = Object.assign(saveNuevo(), datos); save.codigo = cod; guardar(); m.remove(); hub('misiones');
+        modalTexto('☁️', 'PARTIDA RECUPERADA', '¡Bienvenido de vuelta, ' + esc(save.nombre) + '!');
+      }).catch(() => toast('No hay conexión con el servidor.', 3000));
+    };
+  };
   if (!$('resCopiar')) return;
   $('resCopiar').onclick = () => {
     const txt = 'GALAXIA:' + btoa(unescape(encodeURIComponent(JSON.stringify(save))));
@@ -166,7 +203,10 @@ function hub(p){
     h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort().map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     h += '<div><h2>FINALES VISTOS · ' + save.finales.length + '</h2><div class="chips">' + (save.finales.length ? save.finales.map(f => '<span class="chip">' + f + '</span>').join('') : '<span class="sub">Ninguno.</span>') + '</div></div>';
     h += '<div><span class="sub">Prototipo v0.9</span><br><button class="linkbtn" id="borrar">Borrar partida y empezar de cero</button></div>';
-    h += '<div><h2>COPIA DE SEGURIDAD</h2><div class="sub">Guarda tu partida como texto para pasarla a otro celular o a una versión nueva de la app.</div>' +
+    if (FIREBASE_URL) h += '<div><h2>RESPALDO EN LA NUBE</h2><div class="sub">Tu partida se guarda sola en el servidor. Anota este código: con él la recuperas si cambias de celular o reinstalas la app.</div>' +
+      '<div class="codigo-nube">' + codigoRespaldo().replace(/(....)(....)/, '$1-$2') + '</div><div class="sub">' + (save.ultimoRespaldo ? 'Último respaldo: ' + new Date(save.ultimoRespaldo).toLocaleString() : 'Todavía sin respaldo') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="nubeYa" style="flex:1;font-size:13px">Respaldar ahora</button><button class="btn ghost" id="nubeRec" style="flex:1;font-size:13px;color:var(--light)">Recuperar con código</button></div></div>';
+    h += '<div><h2>COPIA COMO TEXTO</h2><div class="sub">También puedes guardar tu partida como texto para pasarla a otro celular.</div>' +
       '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn" id="resCopiar" style="flex:1;font-size:13px">Copiar mi partida</button><button class="btn ghost" id="resCargar" style="flex:1;font-size:13px;color:var(--light)">Cargar una partida</button></div></div>';
   }
   v.innerHTML = h; v.scrollTop = 0;
@@ -196,6 +236,7 @@ function iniciar(m, desdeCero){
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
   if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
+  V.forzar = eventosPendientes(m);
   previo = null;
   mostrar('juego');
   banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
@@ -228,6 +269,12 @@ function elegirEvento(){
   if (V.salvado) { const s = V.salvado; V.salvado = null; return s; }
   saltarFijos();
   if (m.tutorial) return m.fijos[V.idx] ? {...m.fijos[V.idx], _fijo:true} : null;
+  // escena de presentación de un paquete recién desbloqueado
+  if (V.escena && V.escena.length) return V.escena.shift();
+  if (save.escenasPend && save.escenasPend.length) { V.escena = construirEscena(save.escenasPend[0]); if (V.escena.length) return V.escena.shift(); save.escenasPend.shift(); }
+  // lore principal y paquetes rechazados: salen sí o sí en este viaje
+  const fz = (V.forzar || []).findIndex(x => x.en <= V.n || V.sem >= V.objetivo * 0.9);
+  if (fz >= 0) return V.forzar.splice(fz, 1)[0].ev;
   // barras al límite
   if (V.n - V.ultimoLimite > 15) {
     for (const st of STATS) {
@@ -267,7 +314,7 @@ function elegirEvento(){
 function siguiente(){
   V.ev = elegirEvento();
   V.escaner = (save.comodines.escaner || 0) > 0;
-  V.consejo = consejoIA();
+  V.consejo = V.ev && V.ev._escena ? null : consejoIA();
   if (!V.ev) { victoria(); return; }
   pintar();
 }
@@ -276,7 +323,7 @@ function pintar(){
   const e = V.ev, p = PJ[e.pj];
   $('texto').textContent = e.t;
   $('avatar').innerHTML = retrato(e.pj); $('avatar').style.background = 'none';
-  $('nombre').textContent = p.n; $('rol').textContent = p.r;
+  $('nombre').textContent = e._oculto ? '???' : p.n; $('rol').textContent = e._oculto ? '' : p.r;
   const tip = V.m.tutorial && e.tip;
   const msg = tip ? '💡 ' + e.tip : V.consejo;
   $('tip').style.display = msg ? 'block' : 'none'; if (msg) $('tip').textContent = msg;
@@ -358,9 +405,22 @@ const DESBLOQUEA = fx => !!(fx && (fx.paquete || fx.pista || fx.carta));
 function elegir(lado){
   if (V.bloq) return; V.bloq = true; setTimeout(() => { if (V) V.bloq = false; }, 340);
   const op = lado === 'a' ? V.ev.a : V.ev.b, otra = lado === 'a' ? V.ev.b : V.ev.a;
+  if (V.ev._escena) { // escena: no cambia barras ni días; la respuesta abre la carta siguiente
+    const e = V.ev, c = $('carta'); c.style.transform = 'translateX(' + (lado === 'a' ? -420 : 420) + 'px) rotate(' + (lado === 'a' ? -20 : 20) + 'deg)';
+    setTimeout(() => {
+      if (e._ultima) { save.escenasPend = (save.escenasPend || []).filter(x => x !== e._escena); V.escena = null; guardar(); animarNuevasCartas(e._escena, siguiente); return; }
+      const sig = V.escena && V.escena[0], r = e._resp[lado === 'a' ? 0 : 1];
+      if (sig && r) sig.t = r + ' ' + sig.t;
+      siguiente();
+    }, 320);
+    return;
+  }
+  if (otra.fx && otra.fx.paquete && !(op.fx && op.fx.paquete) && !tienePaq(otra.fx.paquete)) { // rechazado: volverá en el próximo viaje si no sale en este
+    save.rechazados = [...new Set((save.rechazados || []).concat(otra.fx.paquete))];
+  }
   if (!V.esFinal && !DESBLOQUEA(op.fx) && DESBLOQUEA(otra.fx)) { // lo rechazaste: volverá más adelante
     const copia = {...V.ev}; delete copia._fijo;
-    (V.volver = V.volver || []).push({ev:copia, en:V.n + 8 + Math.floor(Math.random() * 8)});
+    (V.volver = V.volver || []).push({ev:copia, en:V.n + 15 + Math.floor(Math.random() * 10)});
   }
   const antes = {...V.s}, pjEv = V.ev.pj;
   const notas = aplicar(op.fx);
@@ -402,7 +462,7 @@ function aplicar(fx, notas = []){
   if (fx.comodin === 'lazo') save.bodaHecha = true;
   if (fx.novaFinal && !save.novaDestino) decidirNova();
   if (fx.pista && !tienePista(fx.pista)) { save.pistas = (save.pistas || []).concat(fx.pista); guardar(); }
-  if (fx.paquete && !tienePaq(fx.paquete)) { save.paquetes = (save.paquetes || []).concat(fx.paquete); V.bandas.push(['¡NUEVAS CARTAS!', 'Paquete de expansión: ' + PAQUETES[fx.paquete].n]); guardar(); }
+  if (fx.paquete && !tienePaq(fx.paquete)) desbloquearPaquete(fx.paquete);
   if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
   if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
   if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.bandas.push([EFECTOS[fx.efecto].mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO', EFECTOS[fx.efecto].e + ' ' + EFECTOS[fx.efecto].n]); }
@@ -495,7 +555,7 @@ function victoria(){
   Object.entries(V.recursos).forEach(([k, n]) => premios.push('📦 +' + n + ' ' + k));
   if (save.puntos) delete save.puntos[m.id];
   save.enRiesgo = false;
-  if (m.id === 1 && !tienePaq('estrellas')) { save.paquetes = (save.paquetes || []).concat('estrellas'); premios.push('✨ ¡NUEVAS CARTAS! Paquete de expansión: Visitas Estelares'); }
+  if (m.id === 1 && !tienePaq('estrellas')) desbloquearPaquete('estrellas');
   if (m.tutorial && save.comodines.escaner) { delete save.comodines.escaner; premios.push('🔍 El escáner viejo dejó de funcionar al llegar. Tendrás que conseguir otro.'); }
   if (!save.misiones.includes(m.id)) save.misiones.push(m.id);
   guardar();

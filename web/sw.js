@@ -1,5 +1,5 @@
-// Guarda el juego en el celular para que abra rápido y sin internet. Versión: 3a2202b9
-const CACHE = 'galaxia-3a2202b9';
+// Guarda el juego en el celular para que abra rápido y sin internet. Versión: 8359ac6a
+const CACHE = 'galaxia-8359ac6a';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

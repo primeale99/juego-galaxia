@@ -7,9 +7,15 @@
         ".read": "$sala.matches(/^[A-Z]{4}$/)",
         ".write": "$sala.matches(/^[A-Z]{4}$/)",
         ".validate": "newData.hasChildren(['estado', 'hora'])",
-        "estado": { ".validate": "newData.isString() && newData.val().length < 60000" },
-        "hora": { ".validate": "newData.isNumber()" },
-        "$otro": { ".validate": false }
+        "estado": {
+          ".validate": "newData.isString() && newData.val().length < 60000"
+        },
+        "hora": {
+          ".validate": "newData.isNumber()"
+        },
+        "$otro": {
+          ".validate": false
+        }
       }
     },
     "chats": {
@@ -18,6 +24,22 @@
         "$mensaje": {
           ".write": "$sala.matches(/^[A-Z]{4}$/) && !data.exists()",
           ".validate": "newData.child('t').isString() && newData.child('t').val().length <= 80 && newData.child('de').isString() && newData.child('de').val().length <= 30"
+        }
+      }
+    },
+    "respaldos": {
+      "$cod": {
+        ".read": "$cod.matches(/^[A-Z2-9]{8}$/)",
+        ".write": "$cod.matches(/^[A-Z2-9]{8}$/)",
+        ".validate": "newData.hasChildren(['datos', 'hora'])",
+        "datos": {
+          ".validate": "newData.isString() && newData.val().length < 200000"
+        },
+        "hora": {
+          ".validate": "newData.isNumber()"
+        },
+        "$otro": {
+          ".validate": false
         }
       }
     }
