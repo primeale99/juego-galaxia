@@ -447,8 +447,13 @@ function elegir(lado){
   }, 320);
 }
 
+/* Fuerza de cada barra al subir y al bajar. Las cartas dan mucha más Moral de la que quitan
+   y quitan más Casco del que dan: esto lo empareja para que todas suban y bajen parecido. */
+const FUERZA_BARRA = {com:[1.5, 1.5], oxi:[1.5, 1.5], cas:[1.5, 1.0], mor:[1.0, 1.5], pla:[1.5, 1.5]}; // [al subir, al bajar]
+function cambioBarra(k, v){ const f = (FUERZA_BARRA[k] || [FUERZA, FUERZA])[v > 0 ? 0 : 1]; return Math.sign(v) * Math.max(1, Math.round(Math.abs(v) * f)); }
 function aplicar(fx, notas = []){
-  STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += Math.round(fx[st.k] * FUERZA); });
+  // redondeo parejo: un −1 pesa lo mismo que un +1 (antes Math.round favorecía las subidas)
+  STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += cambioBarra(st.k, fx[st.k]); });
   if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
   if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.bandas.push(['¡NUEVO RECUERDO!', 'Fragmento de memoria ' + fx.frag]); }
   if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
