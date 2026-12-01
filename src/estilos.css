@@ -312,3 +312,23 @@
   .coach.vs{position:relative;left:auto;right:auto;bottom:auto;margin:6px 0;box-shadow:none;padding:8px 10px}.coach.vs p{margin:0}
   .tuto-marca{outline:2px solid #c9a227;outline-offset:3px;animation:latido 1.4s infinite}
   .mision.nuevo{border:1px solid #c9a227;animation:latido 1.6s infinite}
+  /* AVISOS EN FORMATO DE CARTA */
+  .modal.aviso>div.av-carta{width:min(300px,84vw);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;background:#f1ece2;color:#2a2620;border-radius:16px;padding:16px 16px 14px;border:3px solid #c9a227;box-shadow:0 10px 40px rgba(0,0,0,.6);animation:entra .35s}
+  .av-carta.mix{border-color:#7a6ad8}
+  .av-arte{width:120px;height:120px;border-radius:14px;background:#2a2620;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .av-arte img{width:100%;height:100%;object-fit:cover}.av-arte b{font-size:58px}.av-arte .ico{width:84px;height:84px}
+  .av-etq{letter-spacing:3px;font-size:10px;color:#8a7a5a}.av-carta strong{font-size:17px;letter-spacing:1px}
+  .av-carta p{font-size:13px;line-height:1.55;margin:0}
+  .av-filas{width:100%;display:flex;flex-direction:column;gap:4px;margin-top:2px}
+  .av-filas div{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:#e4dccb;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.4}
+  .av-filas span{font-size:10px;letter-spacing:2px;color:#8a7a5a;text-transform:uppercase}
+  .av-pie{font-size:11px;color:#8a7a5a}
+  .av-carta .btn{width:100%;margin-top:4px}
+  @keyframes entra{from{transform:scale(.85) rotate(-3deg);opacity:0}}
+  .modal.aviso .av-carta div{padding:0;max-width:none;line-height:1.4;color:#2a2620}
+  .modal.aviso .av-arte{background:#2a2620;padding:0}
+  .modal.aviso .av-filas{background:none}
+  .modal.aviso .av-filas div{background:#e4dccb;padding:6px 9px;text-align:left}
+  .modal .av-carta strong{margin:0;letter-spacing:1px}
+  .modal .carta-sis .cs-ops{background:none;padding:0;max-width:none}
+  .modal .carta-sis .cs-ret{background:#2a2620;padding:0}

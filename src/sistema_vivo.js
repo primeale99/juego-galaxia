@@ -103,8 +103,8 @@ function abrirExp(slot){
       const op = e[lado]; let r = op.r || {}, nota = '';
       if (op.ch) { let x = Math.random(); for (const [p, rr, nn] of op.ch) { if ((x -= p) < 0) { r = rr; nota = nn || ''; break; } } }
       Object.entries(r).forEach(([k, v]) => botin[k] = (botin[k] || 0) + v);
-      if (nota || Object.keys(r).length) toast((nota ? nota + ' ' : '') + Object.entries(r).map(([k, v]) => (v > 0 ? '+' : '') + v + ' ' + k).join(', '), 2600);
-      paso(i + 1);
+      if (nota || Object.keys(r).length) cartaAviso({ico:retrato(e.pj), etq:'EXPEDICIÓN', tit:op.l, txt:nota || 'Hecho.', filas:Object.keys(r).length ? [['Resultado', txtRec(r)]] : null}, () => paso(i + 1));
+      else paso(i + 1);
     });
   };
   paso(0);
@@ -138,7 +138,7 @@ function resolverEvSis(lado){
   if (fx.ch) { let x = Math.random(); for (const [p, f, n] of fx.ch) { if ((x -= p) < 0) { aplicarFx(f); nota = (n || '') + nota; break; } } }
   s.evento = null; s.proxEvento = Date.now() + 2 * HORA + Math.random() * 2 * HORA;
   svProgreso('evento', 1); guardar(); hub('sistema');
-  if (nota) toast(nota.trim(), 3500);
+  if (nota) cartaAviso({ico:'<b>' + E.e + '</b>', etq:'ESTO PASÓ', tit:E[lado].l, txt:nota.trim()});
 }
 
 /* ---------- DEFENSA ---------- */

@@ -245,14 +245,14 @@ let V = null; // estado del viaje
 function iniciar(m, desdeCero){
   const cp = !desdeCero && save.puntos && save.puntos[m.id];
   V = {m, s:{com:10, oxi:10, cas:10, mor:10, pla:10}, sem:0, prog:0, idx:0, usados:new Set(), flags:new Set(),
-       frags:[], recursos:{}, comodinesGanados:[], bandas:[], efectos:[], objetivo:m.dias * ((save.mapas || []).includes(m.id) ? 0.8 : 1), ev:null, esFinal:false, escaner:false, ultimoLimite:-9, n:0, control:0};
+       frags:[], recursos:{}, comodinesGanados:[], bandas:[], avisos:[], efectos:[], objetivo:m.dias * ((save.mapas || []).includes(m.id) ? 0.8 : 1), ev:null, esFinal:false, escaner:false, ultimoLimite:-9, n:0, control:0};
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
-  if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; }
+  if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; V.avisos = []; }
   V.forzar = eventosPendientes(m).map(x => PAQ_DIRECTO.includes(x.ev._lore) ? {...x, ev:{_paqDirecto:x.ev._lore}} : x).concat(momentosPendientes(m));
   previo = null;
   mostrar('juego');
-  banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { if (m.intro && !cp) toast(m.intro, 3200); siguiente(); });
+  banda(cp ? 'PUNTO DE CONTROL' : 'NUEVA MISIÓN', cp ? 'Continúas desde ' + m.control[V.control - 1].n : m.nombre, () => { siguiente(); if (m.intro && !cp) cartaAviso({ico:IMG[m.carta] ? '<img src="' + IMG[m.carta] + '" alt="">' : '<b>🚀</b>', etq:m.sec ? 'MISIÓN SECUNDARIA' : 'MISIÓN ' + m.id, tit:m.nombre, txt:m.intro, filas:[['Viaje', m.dura || '']].filter(f => f[1])}); });
 }
 function guardarControl(){
   const c = V.m.control && V.m.control[V.control];
@@ -389,10 +389,9 @@ function pintarComodines(){
   const act = Object.keys(COMODINES).filter(k => (save.comodines[k] || 0) > 0);
   $('comods').innerHTML = (save.novaDestino === 'aliada' || save.iaNueva ? '<button data-n="1" title="IA aliada">' + ico('ia', '🤖') + '</button>' : '') + act.map(k => '<button data-c="' + k + '" title="' + COMODINES[k].n + '">' + ico('co_' + k, COMODINES[k].e) + (save.comodines[k] > 1 ? '<i>' + save.comodines[k] + '</i>' : '') + '</button>').join('') +
     V.efectos.map(e => '<button class="' + (EFECTOS[e.k].mas ? 'mix' : 'neg') + '" data-e="' + e.k + '" title="' + EFECTOS[e.k].n + '">' + ico('ef_' + e.k, EFECTOS[e.k].e) + '</button>').join('');
-  $('comods').querySelectorAll('[data-n]').forEach(b => b.onclick = () => toast('🤖 ' + (save.novaDestino === 'aliada' ? 'NOVA' : 'LUZ') + ' aliada: a veces te da un consejo sobre una de las opciones. Nunca la pierdes.', 3500));
-  $('comods').querySelectorAll('[data-c]').forEach(b => b.onclick = () => toast(COMODINES[b.dataset.c].e + ' ' + COMODINES[b.dataset.c].n + ': ' + COMODINES[b.dataset.c].d, 3500));
-  const NOMBRE = Object.fromEntries(STATS.map(st => [st.k, st.n]));
-  $('comods').querySelectorAll('[data-e]').forEach(b => b.onclick = () => { const E = EFECTOS[b.dataset.e]; toast(E.e + ' ' + E.n + ': ' + (E.mas ? 'sube tu ' + NOMBRE[E.mas] + ' pero baja tu ' + NOMBRE[E.stat] : 'baja tu ' + NOMBRE[E.stat]) + ' cada cierto tiempo.', 3500); });
+  $('comods').querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const ia = save.novaDestino === 'aliada' ? 'nova' : 'luz'; cartaAviso({ico:retrato(ia), etq:'IA ALIADA', tit:PJ[ia].n, txt:'Viaja contigo y a veces te da un consejo sobre una de las opciones: te avisa qué barra podría bajar o subir mucho.', filas:[['¿Se pierde?', 'Nunca. Está contigo en todos los viajes.']]}); });
+  $('comods').querySelectorAll('[data-c]').forEach(b => b.onclick = () => { const c = COMODINES[b.dataset.c], n = save.comodines[b.dataset.c]; cartaAviso({ico:ico('co_' + b.dataset.c, c.e, 'grande'), etq:'COMODÍN', tit:c.n, txt:c.d, filas:[['Tienes', (c.fijo ? 'Siempre activo' : n + (n === 1 ? ' uso' : ' usos'))]]}); });
+  $('comods').querySelectorAll('[data-e]').forEach(b => b.onclick = () => cartaAviso(infoEfecto(b.dataset.e)));
 }
 function pintarTiempo(){
   const anio = Math.floor(V.sem / 365) + 1, mes = Math.floor((V.sem % 365) / 30.42) + 1;
@@ -443,6 +442,7 @@ function elegir(lado){
     if (fx.finalH) { const k = resolverFinal(fx.finalH); V.finalH = k; guardarFinal(k); V.escena = cartasFinal(k); }
     const extras = () => {
       const b = V.bandas.shift(); V.bandas = []; if (b) banda(b[0], b[1]);
+      mostrarAvisos();
       if (V.modalTexto) { const t = V.modalTexto; V.modalTexto = null; modalTexto(...t); }
       if (notas.length) modalSuceso(notas, e.pj, antes);
     };
@@ -493,6 +493,7 @@ function elegir(lado){
     const cpb = !V.m.tutorial && guardarControl(); if (cpb) V.bandas.push(cpb);
     const b = V.bandas.shift();
     if (b) { V.bandas = []; siguiente(); banda(b[0], b[1]); } else siguiente();
+    mostrarAvisos();
     if (V.modal) { const k = V.modal; V.modal = null; modalComodin(k); }
     if (V.modalTexto) { const t = V.modalTexto; V.modalTexto = null; modalTexto(...t); }
     if (notas.length) modalSuceso(notas, pjEv, antes);
@@ -507,7 +508,7 @@ function aplicar(fx, notas = []){
   // redondeo parejo: un −1 pesa lo mismo que un +1 (antes Math.round favorecía las subidas)
   STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += cambioBarra(st.k, fx[st.k]); });
   if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
-  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.bandas.push(['¡NUEVO RECUERDO!', 'Fragmento de memoria ' + fx.frag]); }
+  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.avisos.push({ico:'<b>🧠</b>', etq:'NUEVO RECUERDO', tit:'Fragmento de memoria ' + fx.frag, txt:'«' + (FRAGMENTOS[fx.frag] || '') + '»', pie:'Queda guardado en Memoria.'}); }
   if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
   if (fx.flag2) V.flags.add(fx.flag2);
   if (fx.luz && !save.iaNueva) { save.iaNueva = true; guardar(); }
@@ -515,18 +516,18 @@ function aplicar(fx, notas = []){
   if (fx.nova) save.nova = (save.nova || 0) + fx.nova;
   if (fx.garra) save.garra = (save.garra || 0) + fx.garra;
   if (fx.garraFinal && !save.garraDestino) decidirGarra();
-  if (fx.carta && !save.cartas.includes(fx.carta)) { save.cartas.push(fx.carta); V.bandas.push(['¡NUEVA CARTA!', (CARTAS[fx.carta] ? CARTAS[fx.carta].e + ' ' : '') + fx.carta]); guardar(); }
-  if (fx.cura && !save.cura) { save.cura = true; V.efectos = V.efectos.filter(e => e.k !== 'plaga'); V.bandas.push(['¡LA CURA!', '🧪 La plaga desapareció para siempre']); guardar(); }
-  if (fx.arca && !save.arca) { save.arca = true; V.bandas.push(['EL ARCA SE UNE', '🌱 Plantar vida en la Tierra cuesta la mitad']); guardar(); }
-  if (fx.ballenaTraicion) { save.ballenaTraicion = true; V.bandas.push(['LAS BALLENAS SE FUERON', '🐋 No volverán a aparecer']); guardar(); }
+  if (fx.carta && !save.cartas.includes(fx.carta)) { save.cartas.push(fx.carta); V.avisos.push({ico:ico(fx.carta, CARTAS[fx.carta] ? CARTAS[fx.carta].e : '🃏', 'grande'), etq:'NUEVA CARTA', tit:fx.carta, txt:CARTAS[fx.carta] && CARTAS[fx.carta].d ? CARTAS[fx.carta].d : 'Ya es parte de tu colección.', pie:'La ves en la pestaña Cartas.'}); guardar(); }
+  if (fx.cura && !save.cura) { save.cura = true; V.efectos = V.efectos.filter(e => e.k !== 'plaga'); V.avisos.push({ico:'<b>🧪</b>', etq:'LA CURA', tit:'La plaga desapareció', txt:'Tomás lo logró. La plaga no volverá a aparecer en ningún viaje.'}); guardar(); }
+  if (fx.arca && !save.arca) { save.arca = true; V.avisos.push({ico:'<b>🌱</b>', etq:'ALIADO NUEVO', tit:'El Arca se une', txt:'Desde ahora, plantar vida en la Tierra cuesta la mitad en el Sistema Solar.'}); guardar(); }
+  if (fx.ballenaTraicion) { save.ballenaTraicion = true; V.avisos.push({ico:'<b>🐋</b>', etq:'PÉRDIDA', tit:'Las ballenas se fueron', txt:'Las Ballenas del Vacío no volverán a aparecer en tus viajes.'}); guardar(); }
   if (fx.comodin === 'lazo') save.bodaHecha = true;
   if (fx.novaFinal && !save.novaDestino) decidirNova();
   if (fx.pista && !tienePista(fx.pista)) { save.pistas = (save.pistas || []).concat(fx.pista); guardar(); }
   if (fx.paquete && !tienePaq(fx.paquete)) desbloquearPaquete(fx.paquete);
   if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
   if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
-  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.bandas.push([EFECTOS[fx.efecto].mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO', EFECTOS[fx.efecto].e + ' ' + EFECTOS[fx.efecto].n]); }
-  if (fx.quitarCom && save.comodines[fx.quitarCom]) { delete save.comodines[fx.quitarCom]; V.bandas.push(['PERDISTE UN COMODÍN', COMODINES[fx.quitarCom].e + ' ' + COMODINES[fx.quitarCom].n]); guardar(); }
+  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.avisos.push(infoEfecto(fx.efecto, true)); }
+  if (fx.quitarCom && save.comodines[fx.quitarCom]) { delete save.comodines[fx.quitarCom]; V.avisos.push({ico:ico('co_' + fx.quitarCom, COMODINES[fx.quitarCom].e, 'grande'), etq:'PERDISTE UN COMODÍN', tit:COMODINES[fx.quitarCom].n, txt:'Ya no lo tienes. Puedes volver a conseguirlo en los viajes o fabricarlo en el Sistema Solar.'}); guardar(); }
   if (fx.quitar) V.efectos = V.efectos.filter(e => e.k !== fx.quitar);
   if (fx.comodin) { const C = COMODINES[fx.comodin]; save.comodines[fx.comodin] = C.fijo ? 1 : (save.comodines[fx.comodin] || 0) + 1; V.modal = fx.comodin; guardar(); }
   if (fx.nota) notas.push(fx.nota);
@@ -544,7 +545,7 @@ function revisarLimites(){
     const bajo = v <= 0;
     if (V.m.tutorial) {
       V.s[st.k] = bajo ? 6 : 14; pintarStats();
-      toast('Tomás: "Eso estuvo cerca. En un viaje real, ' + st.n.toLowerCase() + (bajo ? ' en 0' : ' al máximo') + ' es el fin. Esta vez lo arreglamos."', 3800);
+      cartaAviso({ico:retrato('tomas'), etq:'APRENDIENDO', tit:'Tomás', txt:'«Eso estuvo cerca. En un viaje real, ' + st.n.toLowerCase() + (bajo ? ' en 0' : ' al máximo') + ' es el fin. Esta vez lo arreglamos.»', filas:[['Recuerda', 'Si una barra llega a 0 o se llena del todo, pierdes el viaje.']]});
       continue;
     }
     const prot = Object.keys(COMODINES).find(k => COMODINES[k].prot === st.k && (save.comodines[k] || 0) > 0);
@@ -701,7 +702,7 @@ function volverAUrano(){
 function decidirNova(){
   if ((save.nova || 0) >= 2) {
     save.novaDestino = 'aliada';
-    V.bandas.push(['NOVA SE QUEDA', '🤖 NOVA eligió a la tripulación']);
+    
     V.modalTexto = ['🤖', 'NOVA ES TU ALIADA', 'NOVA rechazó a ÉXODO. Desde ahora, de vez en cuando, te dará consejos sobre las decisiones. Y mientras esté contigo, ÉXODO no podrá sabotear la Tierra.'];
   } else {
     save.novaDestino = 'traidora';
@@ -709,7 +710,7 @@ function decidirNova(){
     const prot = Object.keys(save.comodines).find(k => k !== 'salvavidas');
     if (prot) delete save.comodines[prot];
     V.s.cas -= 4;
-    V.bandas.push(['NOVA TE TRAICIONÓ', '🤖 NOVA volvió con ÉXODO']);
+    
     V.modalTexto = ['🤖', 'NOVA TE TRAICIONÓ', 'NOVA volvió con ÉXODO y se llevó una sección de la nave' + (prot ? ' y tu ' + COMODINES[prot].n : '') + '. Desde ahora empiezas cada viaje con el Casco más bajo. En el Módulo podrás construir una IA nueva.'];
   }
   guardar();
@@ -759,6 +760,28 @@ function modalComodin(k){
   m.querySelector('button').onclick = () => { m.remove(); pintarComodines(); };
   $('app').appendChild(m);
 }
+/* Avisos en formato de carta: el pin con su dibujo, qué es y qué significa */
+const NOMBRE_ST = () => Object.fromEntries(STATS.map(st => [st.k, st.n]));
+function infoEfecto(k, nuevo){
+  const E = EFECTOS[k], N = NOMBRE_ST(), act = V && V.efectos.find(e => e.k === k);
+  return {ico:ico('ef_' + k, E.e, 'grande'), etq:(nuevo ? 'NUEVO ' : '') + (E.mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO'), tit:E.n, mix:!!E.mas,
+    txt:E.mas ? 'Mientras dure, sube tu ' + N[E.mas] + ' pero baja tu ' + N[E.stat] + '.' : 'Mientras dure, baja tu ' + N[E.stat] + ' cada cierto tiempo.',
+    filas:[['Cada', E.cada + ' decisiones: ' + (E.mas ? '▲ ' + N[E.mas] + ' · ' : '') + '▼ ' + N[E.stat]], ['Dura', (act ? act.quedan : E.dura) + ' decisiones más'], ['Cómo quitarlo', (PJ[E.pj] ? PJ[E.pj].n : 'Alguien') + ' te ofrecerá arreglarlo en una carta. Arreglarlo cuesta algo, pero se termina.']],
+    pie:nuevo ? 'Lo ves como un pin arriba de tus barras. Tócalo para volver a leer esto.' : ''};
+}
+const COLA_AVISOS = [];
+function cartaAviso(o, cb){
+  COLA_AVISOS.push([o, cb]);
+  if (COLA_AVISOS.length === 1) mostrarAviso0();
+}
+function mostrarAviso0(){
+  const [o, cb] = COLA_AVISOS[0], m = document.createElement('div'); m.className = 'modal aviso';
+  m.innerHTML = '<div class="av-carta' + (o.mix ? ' mix' : '') + '"><div class="av-arte">' + (o.ico || '') + '</div><small class="av-etq">' + (o.etq || '') + '</small><strong>' + (o.tit || '') + '</strong>' + (o.txt ? '<p>' + o.txt + '</p>' : '') +
+    (o.filas ? '<div class="av-filas">' + o.filas.map(f => '<div><span>' + f[0] + '</span><b>' + f[1] + '</b></div>').join('') + '</div>' : '') + (o.pie ? '<small class="av-pie">' + o.pie + '</small>' : '') + '<button class="btn">Entendido</button></div>';
+  m.querySelector('button').onclick = () => { m.remove(); COLA_AVISOS.shift(); if (cb) cb(); if (COLA_AVISOS.length) mostrarAviso0(); };
+  $('app').appendChild(m);
+}
+function mostrarAvisos(){ const l = (V && V.avisos) || []; if (V) V.avisos = []; l.forEach(o => cartaAviso(o)); }
 function banda(t, s, cb){
   const b = document.createElement('div'); b.className = 'banda';
   b.innerHTML = '<strong>' + t + '</strong>' + s;
