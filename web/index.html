@@ -301,7 +301,7 @@
 <meta name="theme-color" content="#1b1916">
 <link rel="icon" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/icono-192.png">
-<script>window.GALAXIA_FIREBASE = "https://juego-galaxia-default-rtdb.firebaseio.com";</script>
+<script>window.GALAXIA_FIREBASE = "https://juego-galaxia-default-rtdb.firebaseio.com"; window.GALAXIA_VERSION = 0;</script>
 </head>
 <body>
 <div id="app">
@@ -4615,5 +4615,30 @@ function guiaVersus(){
 
 </script>
 <script>if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').then(r => {r.onupdatefound = () => { const w = r.installing; w.onstatechange = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const d = document.createElement('div'); d.className = 'toast'; d.style.cursor = 'pointer'; d.textContent = '¡Llegó una actualización! Toca para cargarla.'; d.onclick = () => location.reload(); (document.getElementById('app') || document.body).appendChild(d); } }; }; });</script>
+<script>
+(function(){
+  /* Aviso dentro de la app: si en GitHub hay una versión más nueva del APK, ofrece descargarla.
+     Se instala encima porque todas las versiones tienen la misma firma. */
+  var REPO = 'primeale99/juego-galaxia', APK = 'https://github.com/' + REPO + '/releases/latest/download/JuegoDeGalaxia.apk';
+  function revisar(){
+    if (!window.Capacitor || !window.GALAXIA_VERSION || document.getElementById('updSi')) return;
+    fetch('https://api.github.com/repos/' + REPO + '/releases/latest').then(function(r){ return r.json(); }).then(function(rel){
+      var n = parseInt(String(rel.tag_name || '').split('.').pop(), 10);
+      if (!n || n <= window.GALAXIA_VERSION || sessionStorage.getItem('galaxia_aviso') === String(n)) return;
+      var m = document.createElement('div'); m.className = 'modal';
+      m.innerHTML = '<div><div class="big">🚀</div><strong>¡LLEGÓ UNA ACTUALIZACIÓN!</strong><p>Ya está la versión 1.1.' + n + ' (tienes la 1.1.' + window.GALAXIA_VERSION + ').<br>Se instala encima y no pierdes tu partida. Antes de bajarla, el juego guarda un respaldo en la nube.</p><button class="btn" id="updSi">Descargar ahora</button><button class="linkbtn" id="updNo">Después</button></div>';
+      (document.getElementById('app') || document.body).appendChild(m);
+      document.getElementById('updNo').onclick = function(){ sessionStorage.setItem('galaxia_aviso', String(n)); m.remove(); };
+      document.getElementById('updSi').onclick = function(){
+        try { if (typeof guardar === 'function') guardar(); if (typeof respaldarNube === 'function') respaldarNube(true); } catch(e) {}
+        m.querySelector('p').innerHTML = 'Se está descargando. Cuando termine, toca la notificación de descarga y elige <b>Instalar</b>. Si Android te pregunta, permite instalar desde tu navegador.';
+        setTimeout(function(){ location.href = APK; }, 900);
+      };
+    }).catch(function(){});
+  }
+  setTimeout(revisar, 2500);
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) revisar(); });
+})();
+</script>
 </body>
 </html>
