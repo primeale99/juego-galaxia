@@ -85,7 +85,7 @@ function aplicarModulo(){
 function vistaSistema(){
   const tiene = c => save.cartas.includes(c), et = etapaTierra(), t = tierra();
   const cuerpos = ['Mercurio', 'Venus', 'Tierra (Muerta)', 'Marte', 'Ceres', 'Júpiter', 'Saturno', 'Urano', 'Neptuno', 'Plutón'];
-  let h = '<div><h1>SISTEMA SOLAR</h1><div class="sub">Cada carta que ganas se agrega aquí y produce recursos en cada órbita.</div></div>';
+  let h = '<div><h1>SISTEMA SOLAR</h1><div class="sub">Cada carta que ganas se agrega aquí y produce recursos todo el tiempo, aunque no juegues.</div></div>';
   /* Sistema animado: cada cuerpo gira en su órbita; los de afuera van más lento */
   h += '<div class="sistema">';
   cuerpos.forEach((c, i) => {
@@ -94,11 +94,12 @@ function vistaSistema(){
     if (!tiene(c)) return;
     const img = c.startsWith('Tierra') ? (IMG[IMG_TIERRA[et.n]] || IMG[c]) : IMG[c];
     const cuerpo = img ? '<img src="' + img + '" alt="" style="width:' + tam + 'px;height:' + tam + 'px">' : '<b style="font-size:' + tam + 'px">' + CARTAS[c].e + '</b>';
-    h += '<div class="giro" style="width:' + (r * 2) + 'px;height:' + (r * 2) + 'px;animation-duration:' + vuelta + 's;animation-delay:' + ini + 's"><div class="astro2" style="animation-duration:' + vuelta + 's;animation-delay:' + ini + 's">' + cuerpo + '</div></div>';
+    h += '<div class="giro" style="width:' + (r * 2) + 'px;height:' + (r * 2) + 'px;animation-duration:' + vuelta + 's;animation-delay:' + ini + 's"><div class="astro2" data-c="' + c + '" style="animation-duration:' + vuelta + 's;animation-delay:' + ini + 's">' + cuerpo + '</div></div>';
   });
   h += tiene('El Sol') ? '<div class="sol">' + (IMG['El Sol'] ? '<img src="' + IMG['El Sol'] + '" alt="">' : '<b>☀️</b>') + '</div>' : '<div class="sol" style="opacity:.35"><b>◌</b></div>';
   h += '<div class="astro" style="left:10px;top:10px;transform:none;display:flex;align-items:center;gap:4px">' + ico('mod' + (save.modulo || 0), '🛰️', 'mediano') + MODULO[save.modulo || 0].n + '</div></div>';
   if (save.ultimaOrbita) h += '<div class="frag" style="font-style:normal">' + save.ultimaOrbita + '</div>';
+  h += '<!--VIVO-->';
 
   if (tiene('Tierra (Muerta)')) {
     h += '<div><h2>TERRAFORMAR LA TIERRA · ETAPA: ' + et.n.toUpperCase() + '</h2>';
