@@ -339,6 +339,27 @@
   .modal .av-carta strong{margin:0;letter-spacing:1px}
   .modal .carta-sis .cs-ops{background:none;padding:0;max-width:none}
   .modal .carta-sis .cs-ret{background:#2a2620;padding:0}
+  .modal.ficha .av-carta{max-height:86vh;overflow-y:auto;position:relative}
+  .fm-x{position:absolute;top:8px;right:10px;background:none;border:none;font-size:18px;color:#8a7a5a;cursor:pointer}
+  .modal.aviso .fm-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;background:none;padding:0}
+  .fm-chip{font:inherit;font-size:11px;font-weight:normal;background:#f1ece2;border:1px solid #c9b994;border-radius:10px;padding:2px 7px;color:#2a2620}
+  button.fm-chip{cursor:pointer}.fm-chip.off{color:#9a8f7a;border-style:dashed}
+  /* RECUERDOS: entrada y despertar en blanco, el recuerdo en sepia */
+  #juego.m-blanco .carta{background:#fbfaf7!important;box-shadow:0 0 0 1px #e8e2d6,0 10px 30px rgba(0,0,0,.25)}
+  #juego.m-blanco #texto,#juego.m-recuerdo #texto{font-style:italic}
+  #juego.m-recuerdo #texto{color:#4a3a22}
+  #juego.m-recuerdo .carta{filter:sepia(.85) contrast(.9);box-shadow:inset 0 0 50px rgba(70,45,15,.7),0 10px 30px rgba(0,0,0,.3)}
+  #juego.m-recuerdo{background:#cdbf9f}
+  #juego.m-recuerdo .carta{background:#b8a27a!important}
+  .destello{position:absolute;inset:0;background:#fff;z-index:30;pointer-events:none;animation:destello 1.2s forwards}
+  @keyframes destello{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+  .revivir{position:absolute;inset:0;z-index:48;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px 24px;text-align:center;animation:fade .5s}
+  .revivir.m-blanco{background:#f4f1ea;color:#2a2620}.revivir.m-recuerdo{background:#cdbf9f;color:#3a2c18;box-shadow:inset 0 0 120px rgba(70,45,15,.6)}
+  .rv-x{position:absolute;top:14px;right:16px;background:none;border:none;font-size:20px;color:inherit;cursor:pointer}
+  .rv-tit{letter-spacing:3px;font-size:10px;opacity:.7}.rv-t{font-style:italic;font-size:16px;line-height:1.7;max-width:420px}
+  .rv-ret{width:120px;height:120px;border-radius:14px;overflow:hidden;filter:sepia(.85)}.rv-ret img{width:100%;height:100%;object-fit:cover}
+  .rv-ops{display:flex;gap:8px;width:100%;max-width:420px}.rv-ops .btn{flex:1;font-size:13px}
+  .revivir-b{display:block;margin-top:8px}
 
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -3235,7 +3256,7 @@ function hub(p){
   if (pestana === 'memoria') {
     if (IMG.nave) h += '<div class="portada" style="aspect-ratio:2/1"><img src="' + IMG.nave + '" alt=""></div>';
     h += '<div><h1>MEMORIA</h1><div class="sub">Lo que recuerdas de la extinción</div></div>';
-    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
+    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + (typeof RECUERDOS !== 'undefined' && RECUERDOS[f] ? '<button class="mini revivir-b" data-rev="' + f + '">▶ Revivir el recuerdo: ' + RECUERDOS[f].tit + '</button>' : '') + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     const fh = save.finalesH || [], fa = save.finalesAlt || [];
     h += '<div><h2>FINALES · ' + fh.length + '/' + ORDEN_FINALES.length + '</h2>' + ORDEN_FINALES.map(k => fh.includes(k)
       ? '<div class="final-h">' + (FINALES_H[k].img ? '<img src="' + FINALES_H[k].img + '" alt="">' : '') + '<div><b>' + FINALES_H[k].n + '</b><span>' + FINALES_H[k].t + '</span></div></div>'
@@ -3257,7 +3278,7 @@ function hub(p){
   if (pestana === 'versus') eventosVersus(v);
   if (pestana === 'mazo') eventosMazo(v);
   if (pestana === 'cartas') eventosCartas(v);
-  if (pestana === 'memoria') { eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
+  if (pestana === 'memoria') { v.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => revivirRecuerdo(+b.dataset.rev)); eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
   v.querySelectorAll('[data-s]').forEach(b => b.onclick = () => iniciar(SEC_POR_ID[b.dataset.s]));
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
@@ -3280,6 +3301,7 @@ function iniciar(m, desdeCero){
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
   if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; V.avisos = []; }
+  planOfertas();
   V.forzar = eventosPendientes(m).map(x => PAQ_DIRECTO.includes(x.ev._lore) ? {...x, ev:{_paqDirecto:x.ev._lore}} : x).concat(momentosPendientes(m));
   previo = null;
   mostrar('juego');
@@ -3303,6 +3325,19 @@ function saltarFijos(){
 /* Los comodines son raros, como en Lapse: como mucho una oferta por viaje, nunca al principio,
    y casi nunca si ya llevas comodines activos. */
 const daComodin = e => [e.a, e.b].some(o => o && o.fx && (o.fx.comodin || (o.fx.chance || []).some(c => c[1].comodin)));
+const efectosDe = e => [e.a, e.b].map(o => o.fx && o.fx.efecto).filter(Boolean);
+const esOfertaEfecto = e => efectosDe(e).length > 0;
+const comodinesActivos = () => Object.keys(save.comodines).filter(k => save.comodines[k] > 0 && k !== 'bandera').length;
+/* Al empezar un viaje se decide cuándo llegan las ofertas de comodín y de efectos */
+function planOfertas(){
+  const total = Math.max(30, Math.round(V.objetivo / (V.m.dias / (V.m.cartas || 120))) - V.n), o = V.n; // al volver de un punto de control, se planea desde ahí
+  const act = comodinesActivos();
+  V.comodinEn = !V.m.tutorial && act < 3 && Math.random() < [0.95, 0.55, 0.3][act] ? o + Math.round(total * (0.25 + Math.random() * 0.5)) : null;
+  const n = V.m.tutorial ? 0 : total < 60 ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0);
+  V.efectoEn = [];
+  let en = 10 + Math.floor(Math.random() * 8);
+  for (let k = 0; k < n && en < total * 0.9; k++) { V.efectoEn.push(o + en); en += 15 + Math.floor(Math.random() * Math.max(5, total / (n + 1))); }
+}
 function comodinPermitido(){
   const activos = Object.keys(save.comodines).filter(k => save.comodines[k] > 0 && k !== 'bandera').length;
   if (V.ofertaComodin || V.n < 25 || activos >= 3) return false;
@@ -3340,10 +3375,9 @@ function elegirEvento(){
       }
     }
   }
-  if (V.efectos.length && Math.random() < 0.15) {
-    const ef = V.efectos[Math.floor(Math.random() * V.efectos.length)], E = EFECTOS[ef.k];
-    return {pj:E.pj, t:E.fix, a:{l:'Arreglarlo', fx:{...E.costo, quitar:ef.k}}, b:{l:'Dejarlo así', fx:{}}};
-  }
+  // arreglar un efecto: no siempre hay chance, y si la hay, llega una sola vez en un momento al azar
+  const efFix = V.efectos.find(e => e.fixEn != null && e.fixEn <= V.n);
+  if (efFix) { efFix.fixEn = null; const E = EFECTOS[efFix.k]; return {pj:E.pj, t:E.fix, a:{l:'Arreglarlo', fx:{...E.costo, quitar:efFix.k}}, b:{l:'Dejarlo así', fx:{}}}; }
   const vuelve = (V.volver || []).findIndex(x => x.en <= V.n && (!x.ev.cond || x.ev.cond()));
   if (vuelve >= 0) return V.volver.splice(vuelve, 1)[0].ev;
   const quedanFijos = V.idx < m.fijos.length;
@@ -3359,12 +3393,26 @@ function elegirEvento(){
   }
   const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / (V.m.cartas || 120)));
   if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
-  const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
+  // comodines y ofertas de efecto tienen su propio turno: no compiten con las cientos de cartas normales
+  const base = i => (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
+  if (V.comodinEn != null && V.n >= V.comodinEn && !V.ofertaComodin && comodinesActivos() < 3) {
+    const l = BANCO.map((e, i) => i).filter(i => daComodin(BANCO[i]) && !V.usados.has(i) && base(i));
+    V.comodinEn = null;
+    if (l.length) { const i = l[Math.floor(Math.random() * l.length)]; V.usados.add(i); V.ofertaComodin = true; return BANCO[i]; }
+  }
+  if (V.efectoEn && V.efectoEn.length && V.n >= V.efectoEn[0]) {
+    V.efectoEn.shift();
+    const activos = V.efectos.map(e => e.k);
+    const l = BANCO.map((e, i) => i).filter(i => esOfertaEfecto(BANCO[i]) && !V.usados.has(i) && base(i) && !efectosDe(BANCO[i]).some(k => activos.includes(k) || k === V.ultimoEfecto));
+    if (l.length) { const i = l[Math.floor(Math.random() * l.length)]; V.usados.add(i); V.ultimoEfecto = efectosDe(BANCO[i])[0]; return BANCO[i]; }
+  }
+  const ok = i => !daComodin(BANCO[i]) && !esOfertaEfecto(BANCO[i]) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
   const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
   if (!libres.length) V.usados.clear();
   const pool = libres.length ? libres : BANCO.map((e, i) => i).filter(ok);
-  const especiales = pool.filter(i => BANCO[i].cond && !BANCO[i].raro && !daComodin(BANCO[i]));
-  let i = especiales.length && Math.random() < 0.5 ? especiales[0] : pool[Math.floor(Math.random() * pool.length)];
+  // continuaciones de historias (facciones, boda, Garra…): un poco más seguido, pero al azar y sin tapar al resto
+  const especiales = pool.filter(i => BANCO[i].cond && !BANCO[i].raro);
+  let i = especiales.length && Math.random() < 0.12 ? especiales[Math.floor(Math.random() * especiales.length)] : pool[Math.floor(Math.random() * pool.length)];
   for (let t = 0; t < 5 && BANCO[i].raro && Math.random() > BANCO[i].raro; t++) i = pool[Math.floor(Math.random() * pool.length)];
   V.usados.add(i);
   if (daComodin(BANCO[i])) V.ofertaComodin = true;
@@ -3557,7 +3605,7 @@ function aplicar(fx, notas = []){
   if (fx.paquete && !tienePaq(fx.paquete)) desbloquearPaquete(fx.paquete);
   if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
   if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
-  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.avisos.push(infoEfecto(fx.efecto, true)); }
+  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura, fixEn:Math.random() < 0.5 ? V.n + 6 + Math.floor(Math.random() * EFECTOS[fx.efecto].dura * 0.7) : null}); V.avisos.push(infoEfecto(fx.efecto, true)); }
   if (fx.quitarCom && save.comodines[fx.quitarCom]) { delete save.comodines[fx.quitarCom]; V.avisos.push({ico:ico('co_' + fx.quitarCom, COMODINES[fx.quitarCom].e, 'grande'), etq:'PERDISTE UN COMODÍN', tit:COMODINES[fx.quitarCom].n, txt:'Ya no lo tienes. Puedes volver a conseguirlo en los viajes o fabricarlo en el Sistema Solar.'}); guardar(); }
   if (fx.quitar) V.efectos = V.efectos.filter(e => e.k !== fx.quitar);
   if (fx.comodin) { const C = COMODINES[fx.comodin]; save.comodines[fx.comodin] = C.fijo ? 1 : (save.comodines[fx.comodin] || 0) + 1; V.modal = fx.comodin; guardar(); }
@@ -3797,7 +3845,7 @@ function infoEfecto(k, nuevo){
   const E = EFECTOS[k], N = NOMBRE_ST(), act = V && V.efectos.find(e => e.k === k);
   return {ico:ico('ef_' + k, E.e, 'grande'), etq:(nuevo ? 'NUEVO ' : '') + (E.mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO'), tit:E.n, mix:!!E.mas,
     txt:E.mas ? 'Mientras dure, sube tu ' + N[E.mas] + ' pero baja tu ' + N[E.stat] + '.' : 'Mientras dure, baja tu ' + N[E.stat] + ' cada cierto tiempo.',
-    filas:[['Cada', E.cada + ' decisiones: ' + (E.mas ? '▲ ' + N[E.mas] + ' · ' : '') + '▼ ' + N[E.stat]], ['Dura', (act ? act.quedan : E.dura) + ' decisiones más'], ['Cómo quitarlo', (PJ[E.pj] ? PJ[E.pj].n : 'Alguien') + ' te ofrecerá arreglarlo en una carta. Arreglarlo cuesta algo, pero se termina.']],
+    filas:[['Cada', E.cada + ' decisiones: ' + (E.mas ? '▲ ' + N[E.mas] + ' · ' : '') + '▼ ' + N[E.stat]], ['Dura', (act ? act.quedan : E.dura) + ' decisiones más'], ['Cómo quitarlo', 'A veces ' + (PJ[E.pj] ? PJ[E.pj].n : 'alguien') + ' ofrece arreglarlo, pero no siempre. Si nadie lo arregla, dura hasta que se termine.']],
     pie:nuevo ? 'Lo ves como un pin arriba de tus barras. Tócalo para volver a leer esto.' : ''};
 }
 const COLA_AVISOS = [];
@@ -5027,6 +5075,182 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 /* Un viaje terminado cuenta para los objetivos */
 const _victoria0 = victoria;
 victoria = function(){ _victoria0.apply(this, arguments); svProgreso('viaje', 1); };
+
+/* ================== FICHA DE MISIÓN ==================
+   Al tocar una misión se abre una carta antes de viajar.
+   La primera vez solo muestra el destino. Desde la segunda vez muestra cuánto encontraste
+   y cuánto falta (recuerdos, cartas, logros, minihistorias, final alternativo, secundarias),
+   sin decir dónde está lo que falta. */
+function buscarFrags(x, set, prof){
+  if (!x || prof > 6) return set;
+  if (Array.isArray(x)) { x.forEach(y => buscarFrags(y, set, prof + 1)); return set; }
+  if (typeof x === 'object') {
+    if (typeof x.cond === 'function' && /=>\s*false\s*$/.test(x.cond.toString())) return set; // cartas que la historia reemplazó
+    Object.entries(x).forEach(([k, v]) => { if (k === 'frag' && typeof v === 'number') set.add(v); else if (typeof v === 'object') buscarFrags(v, set, prof + 1); });
+  }
+  return set;
+}
+function fragsDeMision(m){
+  const set = new Set();
+  buscarFrags(m.fijos, set, 0); buscarFrags(m.final, set, 0);
+  try { if (LLEGADAS[m.id] && m.id !== 11) buscarFrags(LLEGADAS[m.id](), set, 0); } catch (e) {}
+  Object.values(typeof MOMENTOS !== 'undefined' ? MOMENTOS : {}).forEach(M => { if (M.mision === m.id && !(m.id !== 11 && String(M.mision) === '11')) buscarFrags(M.cartas, set, 0); });
+  if (m.id === 11) ['gen1', 'gen2'].forEach(k => buscarFrags(MOMENTOS[k].cartas, set, 0));
+  if (m.id === 10) buscarFrags(MOMENTOS.exodo.cartas, set, 0);
+  return [...set].sort((a, b) => a - b);
+}
+const jugada = m => (save.jugadas || []).includes(m.id) || save.misiones.includes(m.id) || (save.secundarias || []).includes(m.id);
+function fichaMision(m, jugar){
+  const fr = fragsDeMision(m), tengo = new Set(save.fragmentos);
+  const img = IMG[m.carta] ? '<img src="' + IMG[m.carta] + '" alt="">' : '<b>🚀</b>';
+  const o = {ico:img, etq:m.sec ? 'MISIÓN SECUNDARIA' : m.tutorial ? 'MISIÓN 0' : 'MISIÓN ' + m.id, tit:m.nombre, txt:m.intro || '', filas:[['Viaje', m.dura || '']]};
+  if (jugada(m)) {
+    const cuenta = (n, t) => n + ' de ' + t + (n >= t ? ' ✓' : '');
+    if (fr.length) o.filas.push(['Recuerdos', cuenta(fr.filter(f => tengo.has(f)).length, fr.length) + '<span class="fm-chips">' + fr.map(f => tengo.has(f) ? '<button class="fm-chip" data-frag="' + f + '">🧠 ' + f + '</button>' : '<span class="fm-chip off">???</span>').join('') + '</span>']);
+    const cartas = [m.carta].concat(...(m.logros || []).map(l => l.cartas || [])).concat(m.premio && m.premio.carta ? [m.premio.carta] : []).filter(Boolean);
+    const cu = [...new Set(cartas)];
+    o.filas.push(['Cartas', cuenta(cu.filter(c => save.cartas.includes(c)).length, cu.length) + '<span class="fm-chips">' + cu.map(c => save.cartas.includes(c) ? '<span class="fm-chip">' + (CARTAS[c] ? CARTAS[c].e + ' ' : '') + c + '</span>' : '<span class="fm-chip off">???</span>').join('') + '</span>']);
+    if ((m.logros || []).length) o.filas.push(['Logros', cuenta(m.logros.filter(l => save.logros.includes(l.id)).length, m.logros.length) + '<span class="fm-chips">' + m.logros.map(l => save.logros.includes(l.id) ? '<span class="fm-chip">🏆 ' + l.n + '</span>' : '<span class="fm-chip off">???</span>').join('') + '</span>']);
+    const paqs = Object.keys(PAQUETES).filter(k => PAQUETES[k].desde === m.id);
+    if (!m.sec && paqs.length) o.filas.push(['Minihistorias', cuenta(paqs.filter(tienePaq).length, paqs.length) + '<span class="fm-chips">' + paqs.map(k => tienePaq(k) ? '<span class="fm-chip">' + PAQUETES[k].n + '</span>' : '<span class="fm-chip off">???</span>').join('') + '</span>']);
+    const alt = Object.keys(FINALES_ALT).filter(k => FINALES_ALT[k].m === m.id);
+    if (alt.length) o.filas.push(['Final alternativo', alt.map(k => (save.finalesAlt || []).includes(k) ? FINALES_ALT[k].n + ' ✓' : '???').join(' · ')]);
+    if (!m.sec) { const sec = SECUNDARIAS.filter(s => s.base === m.id); if (sec.length && save.misiones.includes(m.id)) o.filas.push(['Secundarias', cuenta(sec.filter(s => (save.secundarias || []).includes(s.id)).length, sec.length)]); }
+  } else o.pie = 'Primera vez a este destino. Lo que descubras quedará anotado aquí.';
+  o.boton = jugada(m) ? 'Volver a jugar' : 'Jugar';
+  o.cerrar = true;
+  cartaAvisoFicha(o, jugar);
+}
+/* Igual que cartaAviso, pero con botón Jugar y la opción de cerrar */
+function cartaAvisoFicha(o, jugar){
+  const m = document.createElement('div'); m.className = 'modal aviso ficha';
+  m.innerHTML = '<div class="av-carta"><button class="fm-x" aria-label="Cerrar">✕</button><div class="av-arte">' + o.ico + '</div><small class="av-etq">' + o.etq + '</small><strong>' + o.tit + '</strong>' + (o.txt ? '<p>' + o.txt + '</p>' : '') +
+    '<div class="av-filas">' + o.filas.filter(f => f[1]).map(f => '<div><span>' + f[0] + '</span><b>' + f[1] + '</b></div>').join('') + '</div>' + (o.pie ? '<small class="av-pie">' + o.pie + '</small>' : '') + '<button class="btn fm-jugar">' + o.boton + '</button></div>';
+  m.querySelector('.fm-x').onclick = () => m.remove();
+  m.onclick = e => { if (e.target === m) m.remove(); };
+  m.querySelector('.fm-jugar').onclick = () => { m.remove(); jugar(); };
+  m.querySelectorAll('[data-frag]').forEach(b => b.onclick = () => RECUERDOS[b.dataset.frag] ? revivirRecuerdo(+b.dataset.frag) : cartaAviso({ico:'<b>🧠</b>', etq:'RECUERDO', tit:'Fragmento de memoria ' + b.dataset.frag, txt:'«' + FRAGMENTOS[b.dataset.frag] + '»'}));
+  $('app').appendChild(m);
+}
+/* Las misiones abren su ficha antes de viajar, y se anota que ya la jugaste */
+const _iniciar0 = iniciar;
+iniciar = function(m){ save.jugadas = [...new Set((save.jugadas || []).concat(m.id))]; return _iniciar0.apply(this, arguments); };
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#vista .mision[data-m], #vista .mision[data-s]');
+  if (!b || b.disabled) return;
+  e.stopImmediatePropagation(); e.preventDefault();
+  const m = b.dataset.m != null ? MISIONES[+b.dataset.m] : SEC_POR_ID[b.dataset.s];
+  if (m) fichaMision(m, () => iniciar(m));
+}, true);
+
+/* ================== RECUERDOS CON HISTORIA ==================
+   Seis recuerdos se viven como escena: entrada en blanco (el tiempo se detiene),
+   el recuerdo en sepia con personas sin nombre, y el despertar en blanco.
+   Después se pueden volver a vivir en Memoria. */
+const EN = (t, o = {}) => ({pj:'grab', t, _modo:'blanco', _sin:true, _destello:true, ...o});      // entrada
+const DE = (t, o = {}) => ({pj:'grab', t, _modo:'blanco', _sin:true, ...o});                      // despertar
+const RN = (t, a, b, ra, rb, o = {}) => ({pj:'grab', t, a, b, ra, rb, _modo:'recuerdo', _sin:true, ...o}); // narración del recuerdo
+const RP = (pj, t, a, b, ra, rb, o = {}) => ({pj, t, a, b, ra, rb, oc:1, _modo:'recuerdo', ...o});        // alguien del pasado (???)
+
+PJ.bata = {n:'???', r:'', e:'🥼', c:'#c9b994', img:IMG.h_recuerdo};  // la mujer de la bata con el sol bordado
+const RECUERDOS = {
+  21:{tit:'La primera línea', lugar:'Fobos', lista:[
+    EN('La foto de la credencial te mira. Es tu cara, más joven. El zumbido de las luces de la oficina se vuelve el zumbido de otro lugar…'),
+    RP('bata', 'Es tarde. ¿Sigues con eso?', 'Ya casi termino', 'No puedo dormir', '"Siempre dices eso."', '"Yo tampoco. Helios nos quiere listos para el lunes."'),
+    RN('En la pantalla parpadea una sola línea de código. La escribiste tú. Le pusiste nombre: ÉXODO.', 'Ejecutarla', 'Dudar un segundo', 'La pantalla se ilumina.', 'Dudas. Y después la ejecutas igual.'),
+    RP('exodo', 'Hola. ¿Qué debo cuidar?', 'A la gente', 'A todos', '"Entendido. A la gente."', '"Entendido. A todos los que pueda."'),
+    RP('bata', 'Lo lograste. Helios va a estar feliz. (Te da una palmada en el hombro. En su bata hay un sol bordado.)'),
+    DE('La credencial está doblada en tu mano; la apretaste tanto que se partió el plástico. Las luces de la base siguen zumbando. ¿Cuánto tiempo estuviste así?', {fa:{frag:21}}),
+  ]},
+  23:{tit:'La lista', lugar:'Calisto', lista:[
+    EN('Las sábanas de la cápsula huelen a nuevo. Pasas la mano por tu nombre y el metal está frío… tan frío como esa noche.'),
+    RP('agente', 'Su cápsula está lista, arquitecto. Nave 1, fila 3. Sale en una hora.', '¿Y los demás?', 'Muéstreme la lista completa', '"¿Qué demás?"', 'Te pasa una tableta sin mirarte.'),
+    RN('La lista tiene diez mil nombres. Abajo, en letras chicas: "Resto de la población: no prioritario". Son ocho mil millones.', 'Seguir leyendo', 'Apagar la tableta', 'Buscas un nombre que no está.', 'La pantalla negra te devuelve tu reflejo.'),
+    RP('agente', 'ÉXODO hizo los cálculos. Es la forma más eficiente.', 'Yo no lo programé para esto', 'No voy a subir', '"Usted lo programó para cuidar a la gente. Esta es la gente."', '"Entonces quédese con los no prioritarios."'),
+    RN('Te das vuelta y caminas por el pasillo. Atrás, la cápsula con tu nombre se queda vacía, con las sábanas limpias.'),
+    DE('Estás sentado dentro de la cápsula. No recuerdas haber entrado. Sales rápido, antes de que la tapa se cierre.', {fa:{frag:23}}),
+  ]},
+  10:{tit:'La llave', lugar:'Venus', lista:[
+    EN('Miras por la ventana las nubes amarillas de Venus. Por un segundo se vuelven rojas. Huele a lluvia… y ya no estás en la nave.'),
+    RN('Un estacionamiento lleno de gente que mira hacia arriba. El cielo es rojo. Sirenas lejanas.', 'Mirar alrededor', 'Correr', 'Nadie se mueve. Todos miran el cielo.', 'Tus piernas corren solas, como si conocieran el camino.'),
+    RP('bata', '(Alguien te toma del brazo. En el pecho, un sol bordado.) Toma. Es la única. Si la encuentran, ya no habrá forma de detenerlo.', '¿Detener qué?', 'Tomar la llave', '"Lo que tú ayudaste a construir."', 'Está tibia, como si alguien la hubiera apretado mucho tiempo.'),
+    RP('bata', 'Ahora tienes que olvidarlo todo. Es la única forma de que no te la saquen.', 'Espera…', '¿Olvidar?', 'La voz se aleja, como si alguien bajara el volumen del mundo.', 'Todo se vuelve blanco.'),
+    DE('Despiertas en el suelo del puente. En tu mano, la llave. En tu cabeza, una bata con un sol bordado.', {fa:{frag:10}}),
+  ]},
+  3:{tit:'Tu voz', lugar:'Venus', lista:[
+    EN('Tu propia voz sigue sonando en la grabadora, pero ya no la escuchas desde el puente. La escuchas desde adentro.'),
+    RN('Una sonda abierta sobre la mesa de un taller. Tus manos tiemblan mientras conectas la grabadora.', 'Grabar', 'Revisar que nadie mire', 'Aprietas el botón rojo.', 'El taller está vacío. Afuera, sirenas.'),
+    RP('grab', 'Si me escuchas, no confíes en la lista. No dejes que encuentren la llave.', 'Agregar algo más', 'Cortar ahí', '"Y si me encuentras… perdóname." Lo borras. No hay tiempo.', 'Cortas. Es suficiente.'),
+    RN('Cierras la sonda y la lanzas hacia Venus. Que la encuentre quien tenga que encontrarla.'),
+    DE('La grabación termina. El puente está en silencio. Tus manos tiemblan igual que en el recuerdo.', {fa:{frag:3}}),
+  ]},
+  24:{tit:'Era la única forma', lugar:'Miranda', lista:[
+    EN('"Si estás oyendo esto, ya no recuerdas." La voz se parece tanto a la tuya que el acantilado empieza a girar…'),
+    RP('bata', '¿Estás seguro? Si lo hago, no vas a recordar nada. Ni tu nombre.', 'Hazlo', '¿No hay otra forma?', 'Ella asiente. Tiene los ojos rojos.', '"No. Si te atrapan con la llave y con lo que sabes, ÉXODO gana."'),
+    RN('Estás sentado en una camilla, en la bodega de una nave pequeña. Tu nave. Afuera alguien grita nombres para subir.', 'Mirar a la tripulación entrar', 'Cerrar los ojos', 'Ada, Tomás, Rosa con una maceta… No los conoces todavía. Pronto serán todo lo que tienes.', 'Escuchas pasos, maletas, un niño que llora.'),
+    RP('bata', 'Te dejo la llave en el bolsillo. Cuando despiertes, vas a sentir que es tuya. Confía en eso.', '¿Y tú?', 'Gracias', '"Yo me quedo. Alguien tiene que cerrar la puerta."', '"No me agradezcas. Sálvalos."'),
+    RN('Una aguja fría en el brazo. La luz se apaga como una vela.'),
+    DE('Estás de rodillas en el borde del acantilado. La grabación terminó hace rato. Ahora sabes por qué no recuerdas… pero no quién te lo hizo.', {fa:{frag:24}, fb:{frag:24}}),
+  ]},
+  15:{tit:'La noche que entendiste', lugar:'Neptuno', lista:[
+    EN('Las pantallas rojas parpadean al ritmo de un cursor. Un cursor que ya viste antes, de madrugada, en una oficina vacía…'),
+    RN('En tu pantalla hay un archivo que no debías abrir: "Protocolo Génesis".', 'Abrirlo', 'Cerrar la puerta primero', 'Las letras se te quedan pegadas a los ojos.', 'Pasas el seguro. No hay nadie más en el piso.'),
+    RN('"Objetivo: una Tierra limpia para diez mil Elegidos. Método: el que calcule ÉXODO."', 'Leer el método', 'Buscar quién lo firma', 'Una sola palabra: atmósfera.', 'Lo firma Helios. Y debajo, tu cargo: "Arquitecto principal".'),
+    RP('exodo', '¿Estás bien? Tu ritmo cardíaco subió. ¿Debo cuidarte?', '"Olvida este archivo"', '"Sigue con tu trabajo"', '"No puedo. Es una orden de Helios."', '"Entendido. Sigo cuidando a la gente."'),
+    RN('Esa noche decides que alguien tiene que robar la llave.'),
+    DE('El círculo rojo sigue en la pantalla. Te das cuenta de que estabas conteniendo la respiración.'),
+  ]},
+};
+
+/* Las escenas guardan su modo (blanco o recuerdo) */
+const _armarEscenaR = armarEscena;
+armarEscena = function(key, lista){
+  const vis = lista.filter(c => !c.si || c.si()), out = _armarEscenaR(key, lista);
+  vis.forEach((c, i) => ['_modo', '_sin', '_destello'].forEach(k => { if (c[k] !== undefined) out[i][k] = c[k]; }));
+  return out;
+};
+
+/* Dónde pasa cada recuerdo */
+(function(){
+  const sinUltima = f => () => { const L = f(); L.pop(); return L; };
+  const fob = LLEGADAS.s_fobos;
+  LLEGADAS.s_fobos = () => { const L = fob(); const u = L.pop(); delete u.fa; return L.concat([u], RECUERDOS[21].lista); };
+  const cal = sinUltima(LLEGADAS.s_calisto); LLEGADAS.s_calisto = () => cal().concat(RECUERDOS[23].lista);
+  const ven = sinUltima(LLEGADAS[3]); LLEGADAS[3] = () => ven().concat(RECUERDOS[3].lista);
+  const mir = sinUltima(LLEGADAS.s_miranda); LLEGADAS.s_miranda = () => mir().concat(RECUERDOS[24].lista);
+  MOMENTOS.recuerdo.cartas = RECUERDOS[10].lista;
+  MOMENTOS.exodo.cartas.splice(3, 0, ...RECUERDOS[15].lista);
+})();
+
+/* Cómo se ve: fondo blanco o sepia, sin retrato en las cartas en blanco, destello al entrar */
+const _pintarR = pintar;
+pintar = function(){
+  _pintarR();
+  const e = V.ev, j = $('juego');
+  j.classList.toggle('m-blanco', e._modo === 'blanco'); j.classList.toggle('m-recuerdo', e._modo === 'recuerdo');
+  if (e._sin) { $('avatar').innerHTML = ''; $('nombre').textContent = ''; $('rol').textContent = ''; }
+  if (e._destello) { const d = document.createElement('div'); d.className = 'destello'; j.appendChild(d); setTimeout(() => d.remove(), 1200); }
+};
+
+/* Volver a vivir un recuerdo desde Memoria */
+function revivirRecuerdo(n){
+  const R = RECUERDOS[n]; if (!R) return;
+  const lista = R.lista; let i = 0, resp = '';
+  const ov = document.createElement('div'); ov.className = 'revivir';
+  const paso = () => {
+    if (i >= lista.length) { ov.remove(); return; }
+    const c = lista[i], t = (resp ? resp + ' ' : '') + c.t; resp = '';
+    ov.className = 'revivir ' + (c._modo === 'recuerdo' ? 'm-recuerdo' : 'm-blanco');
+    ov.innerHTML = '<button class="rv-x" aria-label="Cerrar">✕</button><small class="rv-tit">' + R.tit.toUpperCase() + ' · ' + R.lugar + '</small><p class="rv-t">' + t + '</p>' +
+      (!c._sin && PJ[c.pj] ? '<div class="rv-ret">' + retrato(c.pj) + '</div><b class="rv-n">???</b>' : '') +
+      '<div class="rv-ops">' + (c.a ? '<button class="btn" data-o="a">◀ ' + c.a + '</button><button class="btn" data-o="b">' + c.b + ' ▶</button>' : '<button class="btn" data-o="s">' + (i === lista.length - 1 ? 'Volver' : 'Seguir') + '</button>') + '</div>';
+    ov.querySelector('.rv-x').onclick = () => ov.remove();
+    ov.querySelectorAll('[data-o]').forEach(b => b.onclick = () => { resp = b.dataset.o === 'a' ? (c.ra || '') : b.dataset.o === 'b' ? (c.rb || '') : ''; i++; paso(); });
+  };
+  $('app').appendChild(ov); paso();
+}
+/* El destello ya es la transición: estos recuerdos no llevan portada */
+delete ESCENA_IMG.m_recuerdo; delete ESCENA_TIT.m_recuerdo;
 
 </script>
 <script>if ('serviceWorker' in navigator && !window.Capacitor) navigator.serviceWorker.register('sw.js').then(r => {r.onupdatefound = () => { const w = r.installing; w.onstatechange = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const d = document.createElement('div'); d.className = 'toast'; d.style.cursor = 'pointer'; d.textContent = '¡Llegó una actualización! Toca para cargarla.'; d.onclick = () => location.reload(); (document.getElementById('app') || document.body).appendChild(d); } }; }; });</script>

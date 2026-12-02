@@ -204,7 +204,7 @@ function hub(p){
   if (pestana === 'memoria') {
     if (IMG.nave) h += '<div class="portada" style="aspect-ratio:2/1"><img src="' + IMG.nave + '" alt=""></div>';
     h += '<div><h1>MEMORIA</h1><div class="sub">Lo que recuerdas de la extinción</div></div>';
-    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
+    h += '<div><h2>FRAGMENTOS · ' + save.fragmentos.length + '/' + Object.keys(FRAGMENTOS).length + '</h2>' + (save.fragmentos.length ? save.fragmentos.slice().sort((a, b) => a - b).map(f => '<div class="frag">' + FRAGMENTOS[f] + (typeof RECUERDOS !== 'undefined' && RECUERDOS[f] ? '<button class="mini revivir-b" data-rev="' + f + '">▶ Revivir el recuerdo: ' + RECUERDOS[f].tit + '</button>' : '') + '</div>').join('') : '<span class="sub">No recuerdas nada todavía.</span>') + '</div>';
     const fh = save.finalesH || [], fa = save.finalesAlt || [];
     h += '<div><h2>FINALES · ' + fh.length + '/' + ORDEN_FINALES.length + '</h2>' + ORDEN_FINALES.map(k => fh.includes(k)
       ? '<div class="final-h">' + (FINALES_H[k].img ? '<img src="' + FINALES_H[k].img + '" alt="">' : '') + '<div><b>' + FINALES_H[k].n + '</b><span>' + FINALES_H[k].t + '</span></div></div>'
@@ -226,7 +226,7 @@ function hub(p){
   if (pestana === 'versus') eventosVersus(v);
   if (pestana === 'mazo') eventosMazo(v);
   if (pestana === 'cartas') eventosCartas(v);
-  if (pestana === 'memoria') { eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
+  if (pestana === 'memoria') { v.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => revivirRecuerdo(+b.dataset.rev)); eventosRespaldo(); const u = $('aUrano'); if (u) { let armado = false; u.onclick = () => { if (!armado) { armado = true; u.textContent = '¿Seguro? Toca otra vez'; return; } volverAUrano(); }; } }
   v.querySelectorAll('[data-m]').forEach(b => { if (!b.disabled) b.onclick = () => iniciar(MISIONES[+b.dataset.m]); });
   v.querySelectorAll('[data-s]').forEach(b => b.onclick = () => iniciar(SEC_POR_ID[b.dataset.s]));
   if ($('borrar')) $('borrar').onclick = () => { if (confirmar()) { save = null; intro(); } };
@@ -249,6 +249,7 @@ function iniciar(m, desdeCero){
   if (save.novaDestino === 'traidora') V.s.cas = 7; // NOVA se llevó una parte de la nave
   aplicarModulo();
   if (cp) { Object.assign(V, JSON.parse(JSON.stringify(cp))); V.m = m; V.usados = new Set(cp.usados); V.flags = new Set(cp.flags); V.ev = null; V.bandas = []; V.avisos = []; }
+  planOfertas();
   V.forzar = eventosPendientes(m).map(x => PAQ_DIRECTO.includes(x.ev._lore) ? {...x, ev:{_paqDirecto:x.ev._lore}} : x).concat(momentosPendientes(m));
   previo = null;
   mostrar('juego');
@@ -272,6 +273,19 @@ function saltarFijos(){
 /* Los comodines son raros, como en Lapse: como mucho una oferta por viaje, nunca al principio,
    y casi nunca si ya llevas comodines activos. */
 const daComodin = e => [e.a, e.b].some(o => o && o.fx && (o.fx.comodin || (o.fx.chance || []).some(c => c[1].comodin)));
+const efectosDe = e => [e.a, e.b].map(o => o.fx && o.fx.efecto).filter(Boolean);
+const esOfertaEfecto = e => efectosDe(e).length > 0;
+const comodinesActivos = () => Object.keys(save.comodines).filter(k => save.comodines[k] > 0 && k !== 'bandera').length;
+/* Al empezar un viaje se decide cuándo llegan las ofertas de comodín y de efectos */
+function planOfertas(){
+  const total = Math.max(30, Math.round(V.objetivo / (V.m.dias / (V.m.cartas || 120))) - V.n), o = V.n; // al volver de un punto de control, se planea desde ahí
+  const act = comodinesActivos();
+  V.comodinEn = !V.m.tutorial && act < 3 && Math.random() < [0.95, 0.55, 0.3][act] ? o + Math.round(total * (0.25 + Math.random() * 0.5)) : null;
+  const n = V.m.tutorial ? 0 : total < 60 ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0);
+  V.efectoEn = [];
+  let en = 10 + Math.floor(Math.random() * 8);
+  for (let k = 0; k < n && en < total * 0.9; k++) { V.efectoEn.push(o + en); en += 15 + Math.floor(Math.random() * Math.max(5, total / (n + 1))); }
+}
 function comodinPermitido(){
   const activos = Object.keys(save.comodines).filter(k => save.comodines[k] > 0 && k !== 'bandera').length;
   if (V.ofertaComodin || V.n < 25 || activos >= 3) return false;
@@ -309,10 +323,9 @@ function elegirEvento(){
       }
     }
   }
-  if (V.efectos.length && Math.random() < 0.15) {
-    const ef = V.efectos[Math.floor(Math.random() * V.efectos.length)], E = EFECTOS[ef.k];
-    return {pj:E.pj, t:E.fix, a:{l:'Arreglarlo', fx:{...E.costo, quitar:ef.k}}, b:{l:'Dejarlo así', fx:{}}};
-  }
+  // arreglar un efecto: no siempre hay chance, y si la hay, llega una sola vez en un momento al azar
+  const efFix = V.efectos.find(e => e.fixEn != null && e.fixEn <= V.n);
+  if (efFix) { efFix.fixEn = null; const E = EFECTOS[efFix.k]; return {pj:E.pj, t:E.fix, a:{l:'Arreglarlo', fx:{...E.costo, quitar:efFix.k}}, b:{l:'Dejarlo así', fx:{}}}; }
   const vuelve = (V.volver || []).findIndex(x => x.en <= V.n && (!x.ev.cond || x.ev.cond()));
   if (vuelve >= 0) return V.volver.splice(vuelve, 1)[0].ev;
   const quedanFijos = V.idx < m.fijos.length;
@@ -328,12 +341,26 @@ function elegirEvento(){
   }
   const restantes = Math.max(1, (V.objetivo - V.sem) / (V.m.dias / (V.m.cartas || 120)));
   if (quedanFijos && Math.random() < (m.fijos.length - V.idx) / restantes) return {...m.fijos[V.idx], _fijo:true};
-  const ok = i => (!daComodin(BANCO[i]) || comodinOk) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
+  // comodines y ofertas de efecto tienen su propio turno: no compiten con las cientos de cartas normales
+  const base = i => (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
+  if (V.comodinEn != null && V.n >= V.comodinEn && !V.ofertaComodin && comodinesActivos() < 3) {
+    const l = BANCO.map((e, i) => i).filter(i => daComodin(BANCO[i]) && !V.usados.has(i) && base(i));
+    V.comodinEn = null;
+    if (l.length) { const i = l[Math.floor(Math.random() * l.length)]; V.usados.add(i); V.ofertaComodin = true; return BANCO[i]; }
+  }
+  if (V.efectoEn && V.efectoEn.length && V.n >= V.efectoEn[0]) {
+    V.efectoEn.shift();
+    const activos = V.efectos.map(e => e.k);
+    const l = BANCO.map((e, i) => i).filter(i => esOfertaEfecto(BANCO[i]) && !V.usados.has(i) && base(i) && !efectosDe(BANCO[i]).some(k => activos.includes(k) || k === V.ultimoEfecto));
+    if (l.length) { const i = l[Math.floor(Math.random() * l.length)]; V.usados.add(i); V.ultimoEfecto = efectosDe(BANCO[i])[0]; return BANCO[i]; }
+  }
+  const ok = i => !daComodin(BANCO[i]) && !esOfertaEfecto(BANCO[i]) && (!BANCO[i].paq || (tienePaq(BANCO[i].paq) && enMision(BANCO[i].paq) && !(BANCO[i].paq === 'ballenas' && save.ballenaTraicion))) && (!BANCO[i].cond || BANCO[i].cond());
   const libres = BANCO.map((e, i) => i).filter(i => !V.usados.has(i) && ok(i));
   if (!libres.length) V.usados.clear();
   const pool = libres.length ? libres : BANCO.map((e, i) => i).filter(ok);
-  const especiales = pool.filter(i => BANCO[i].cond && !BANCO[i].raro && !daComodin(BANCO[i]));
-  let i = especiales.length && Math.random() < 0.5 ? especiales[0] : pool[Math.floor(Math.random() * pool.length)];
+  // continuaciones de historias (facciones, boda, Garra…): un poco más seguido, pero al azar y sin tapar al resto
+  const especiales = pool.filter(i => BANCO[i].cond && !BANCO[i].raro);
+  let i = especiales.length && Math.random() < 0.12 ? especiales[Math.floor(Math.random() * especiales.length)] : pool[Math.floor(Math.random() * pool.length)];
   for (let t = 0; t < 5 && BANCO[i].raro && Math.random() > BANCO[i].raro; t++) i = pool[Math.floor(Math.random() * pool.length)];
   V.usados.add(i);
   if (daComodin(BANCO[i])) V.ofertaComodin = true;
@@ -526,7 +553,7 @@ function aplicar(fx, notas = []){
   if (fx.paquete && !tienePaq(fx.paquete)) desbloquearPaquete(fx.paquete);
   if (fx.faccion && !save.faccion) { save.faccion = fx.faccion; guardar(); }
   if (fx.efecto === 'plaga' && save.cura) fx = {...fx, efecto:null};
-  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura}); V.avisos.push(infoEfecto(fx.efecto, true)); }
+  if (fx.efecto && !V.efectos.some(e => e.k === fx.efecto)) { V.efectos.push({k:fx.efecto, t:0, quedan:EFECTOS[fx.efecto].dura, fixEn:Math.random() < 0.5 ? V.n + 6 + Math.floor(Math.random() * EFECTOS[fx.efecto].dura * 0.7) : null}); V.avisos.push(infoEfecto(fx.efecto, true)); }
   if (fx.quitarCom && save.comodines[fx.quitarCom]) { delete save.comodines[fx.quitarCom]; V.avisos.push({ico:ico('co_' + fx.quitarCom, COMODINES[fx.quitarCom].e, 'grande'), etq:'PERDISTE UN COMODÍN', tit:COMODINES[fx.quitarCom].n, txt:'Ya no lo tienes. Puedes volver a conseguirlo en los viajes o fabricarlo en el Sistema Solar.'}); guardar(); }
   if (fx.quitar) V.efectos = V.efectos.filter(e => e.k !== fx.quitar);
   if (fx.comodin) { const C = COMODINES[fx.comodin]; save.comodines[fx.comodin] = C.fijo ? 1 : (save.comodines[fx.comodin] || 0) + 1; V.modal = fx.comodin; guardar(); }
@@ -766,7 +793,7 @@ function infoEfecto(k, nuevo){
   const E = EFECTOS[k], N = NOMBRE_ST(), act = V && V.efectos.find(e => e.k === k);
   return {ico:ico('ef_' + k, E.e, 'grande'), etq:(nuevo ? 'NUEVO ' : '') + (E.mas ? 'EFECTO MIXTO' : 'EFECTO NEGATIVO'), tit:E.n, mix:!!E.mas,
     txt:E.mas ? 'Mientras dure, sube tu ' + N[E.mas] + ' pero baja tu ' + N[E.stat] + '.' : 'Mientras dure, baja tu ' + N[E.stat] + ' cada cierto tiempo.',
-    filas:[['Cada', E.cada + ' decisiones: ' + (E.mas ? '▲ ' + N[E.mas] + ' · ' : '') + '▼ ' + N[E.stat]], ['Dura', (act ? act.quedan : E.dura) + ' decisiones más'], ['Cómo quitarlo', (PJ[E.pj] ? PJ[E.pj].n : 'Alguien') + ' te ofrecerá arreglarlo en una carta. Arreglarlo cuesta algo, pero se termina.']],
+    filas:[['Cada', E.cada + ' decisiones: ' + (E.mas ? '▲ ' + N[E.mas] + ' · ' : '') + '▼ ' + N[E.stat]], ['Dura', (act ? act.quedan : E.dura) + ' decisiones más'], ['Cómo quitarlo', 'A veces ' + (PJ[E.pj] ? PJ[E.pj].n : 'alguien') + ' ofrece arreglarlo, pero no siempre. Si nadie lo arregla, dura hasta que se termine.']],
     pie:nuevo ? 'Lo ves como un pin arriba de tus barras. Tócalo para volver a leer esto.' : ''};
 }
 const COLA_AVISOS = [];

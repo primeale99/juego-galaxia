@@ -332,3 +332,24 @@
   .modal .av-carta strong{margin:0;letter-spacing:1px}
   .modal .carta-sis .cs-ops{background:none;padding:0;max-width:none}
   .modal .carta-sis .cs-ret{background:#2a2620;padding:0}
+  .modal.ficha .av-carta{max-height:86vh;overflow-y:auto;position:relative}
+  .fm-x{position:absolute;top:8px;right:10px;background:none;border:none;font-size:18px;color:#8a7a5a;cursor:pointer}
+  .modal.aviso .fm-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;background:none;padding:0}
+  .fm-chip{font:inherit;font-size:11px;font-weight:normal;background:#f1ece2;border:1px solid #c9b994;border-radius:10px;padding:2px 7px;color:#2a2620}
+  button.fm-chip{cursor:pointer}.fm-chip.off{color:#9a8f7a;border-style:dashed}
+  /* RECUERDOS: entrada y despertar en blanco, el recuerdo en sepia */
+  #juego.m-blanco .carta{background:#fbfaf7!important;box-shadow:0 0 0 1px #e8e2d6,0 10px 30px rgba(0,0,0,.25)}
+  #juego.m-blanco #texto,#juego.m-recuerdo #texto{font-style:italic}
+  #juego.m-recuerdo #texto{color:#4a3a22}
+  #juego.m-recuerdo .carta{filter:sepia(.85) contrast(.9);box-shadow:inset 0 0 50px rgba(70,45,15,.7),0 10px 30px rgba(0,0,0,.3)}
+  #juego.m-recuerdo{background:#cdbf9f}
+  #juego.m-recuerdo .carta{background:#b8a27a!important}
+  .destello{position:absolute;inset:0;background:#fff;z-index:30;pointer-events:none;animation:destello 1.2s forwards}
+  @keyframes destello{0%{opacity:0}15%{opacity:1}100%{opacity:0}}
+  .revivir{position:absolute;inset:0;z-index:48;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px 24px;text-align:center;animation:fade .5s}
+  .revivir.m-blanco{background:#f4f1ea;color:#2a2620}.revivir.m-recuerdo{background:#cdbf9f;color:#3a2c18;box-shadow:inset 0 0 120px rgba(70,45,15,.6)}
+  .rv-x{position:absolute;top:14px;right:16px;background:none;border:none;font-size:20px;color:inherit;cursor:pointer}
+  .rv-tit{letter-spacing:3px;font-size:10px;opacity:.7}.rv-t{font-style:italic;font-size:16px;line-height:1.7;max-width:420px}
+  .rv-ret{width:120px;height:120px;border-radius:14px;overflow:hidden;filter:sepia(.85)}.rv-ret img{width:100%;height:100%;object-fit:cover}
+  .rv-ops{display:flex;gap:8px;width:100%;max-width:420px}.rv-ops .btn{flex:1;font-size:13px}
+  .revivir-b{display:block;margin-top:8px}
