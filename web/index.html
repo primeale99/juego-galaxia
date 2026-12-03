@@ -5265,13 +5265,21 @@ delete ESCENA_IMG.m_recuerdo; delete ESCENA_TIT.m_recuerdo;
       var n = parseInt(String(rel.tag_name || '').split('.').pop(), 10);
       if (!n || n <= window.GALAXIA_VERSION || sessionStorage.getItem('galaxia_aviso') === String(n)) return;
       var m = document.createElement('div'); m.className = 'modal';
-      m.innerHTML = '<div><div class="big">🚀</div><strong>¡LLEGÓ UNA ACTUALIZACIÓN!</strong><p>Ya está la versión 1.1.' + n + ' (tienes la 1.1.' + window.GALAXIA_VERSION + ').<br>Se instala encima y no pierdes tu partida. Antes de bajarla, el juego guarda un respaldo en la nube.</p><button class="btn" id="updSi">Descargar ahora</button><button class="linkbtn" id="updNo">Después</button></div>';
+      m.innerHTML = '<div><div class="big">🚀</div><strong>¡LLEGÓ UNA ACTUALIZACIÓN!</strong><p>Ya está la versión 1.1.' + n + ' (tienes la 1.1.' + window.GALAXIA_VERSION + ').<br>Se instala encima y no pierdes tu partida. Antes de bajarla, el juego guarda un respaldo en la nube.</p><button class="btn" id="updSi">Actualizar ahora</button><button class="linkbtn" id="updNo">Después</button></div>';
       (document.getElementById('app') || document.body).appendChild(m);
       document.getElementById('updNo').onclick = function(){ sessionStorage.setItem('galaxia_aviso', String(n)); m.remove(); };
       document.getElementById('updSi').onclick = function(){
         try { if (typeof guardar === 'function') guardar(); if (typeof respaldarNube === 'function') respaldarNube(true); } catch(e) {}
-        m.querySelector('p').innerHTML = 'Se está descargando. Cuando termine, toca la notificación de descarga y elige <b>Instalar</b>. Si Android te pregunta, permite instalar desde tu navegador.';
-        setTimeout(function(){ location.href = APK; }, 900);
+        var A = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.Actualizador, p = m.querySelector('p'), si = document.getElementById('updSi'), no = document.getElementById('updNo');
+        if (!A) { p.innerHTML = 'Se está descargando. Cuando termine, toca la notificación de descarga y elige <b>Instalar</b>. Si Android te pregunta, permite instalar desde tu navegador.'; setTimeout(function(){ location.href = APK; }, 900); return; }
+        si.disabled = true; si.textContent = 'Descargando… 0%'; no.style.display = 'none';
+        p.innerHTML = 'No cierres el juego. Cuando termine se abrirá el instalador: toca <b>Instalar</b> y listo.';
+        var oyente = A.addListener('progreso', function(e){ si.textContent = 'Descargando… ' + e.p + '%'; });
+        A.descargar({url: APK}).then(function(r){
+          if (r && r.estado === 'permiso') { p.innerHTML = 'Android pide un permiso <b>solo esta vez</b>: activa <b>Permitir de esta fuente</b> para Juego de Galaxia, vuelve aquí y toca otra vez.'; si.disabled = false; si.textContent = 'Actualizar'; no.style.display = ''; }
+          else { si.textContent = 'Abriendo el instalador…'; setTimeout(function(){ si.disabled = false; si.textContent = 'Abrir instalador otra vez'; no.style.display = ''; }, 6000); }
+        }).catch(function(){ p.innerHTML = 'No se pudo descargar. Revisa tu internet y vuelve a intentar.'; si.disabled = false; si.textContent = 'Reintentar'; no.style.display = ''; })
+          .then(function(){ Promise.resolve(oyente).then(function(o){ o && o.remove && o.remove(); }); });
       };
     }).catch(function(){});
   }
