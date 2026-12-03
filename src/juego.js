@@ -535,7 +535,7 @@ function aplicar(fx, notas = []){
   // redondeo parejo: un −1 pesa lo mismo que un +1 (antes Math.round favorecía las subidas)
   STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += cambioBarra(st.k, fx[st.k]); });
   if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
-  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.avisos.push({ico:'<b>🧠</b>', etq:'NUEVO RECUERDO', tit:'Fragmento de memoria ' + fx.frag, txt:'«' + (FRAGMENTOS[fx.frag] || '') + '»', pie:'Queda guardado en Memoria.'}); }
+  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); save.fragmentos.push(fx.frag); guardar(); /* se guarda al instante: si la app se cierra a mitad del viaje no se pierde */ V.avisos.push({ico:'<b>🧠</b>', etq:'NUEVO RECUERDO', tit:'Fragmento de memoria ' + fx.frag, txt:'«' + (FRAGMENTOS[fx.frag] || '') + '»', pie:'Queda guardado en Memoria.'}); }
   if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
   if (fx.flag2) V.flags.add(fx.flag2);
   if (fx.luz && !save.iaNueva) { save.iaNueva = true; guardar(); }

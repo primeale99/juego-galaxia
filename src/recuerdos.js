@@ -106,3 +106,16 @@ function revivirRecuerdo(n){
 }
 /* El destello ya es la transición: estos recuerdos no llevan portada */
 delete ESCENA_IMG.m_recuerdo; delete ESCENA_TIT.m_recuerdo;
+/* Reparación: en versiones anteriores un recuerdo se marcaba como visto pero su fragmento
+   solo se guardaba al terminar el viaje. Si la app se cerró en medio, el recuerdo nunca volvía.
+   Si falta el fragmento, el recuerdo vuelve a aparecer. */
+(function repararMomentos(){
+  if (typeof save === 'undefined' || !save || !save.momentos) return;
+  const antes = save.momentos.length;
+  save.momentos = save.momentos.filter(k => {
+    if (!MOMENTOS[k]) return true;
+    const fr = new Set(); buscarFrags(MOMENTOS[k].cartas, fr, 0);
+    return [...fr].every(f => save.fragmentos.includes(f));
+  });
+  if (save.momentos.length !== antes) guardar();
+})();

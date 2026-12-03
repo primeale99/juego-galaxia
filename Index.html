@@ -3582,7 +3582,7 @@ function aplicar(fx, notas = []){
   // redondeo parejo: un −1 pesa lo mismo que un +1 (antes Math.round favorecía las subidas)
   STATS.forEach(st => { if (fx[st.k]) V.s[st.k] += cambioBarra(st.k, fx[st.k]); });
   if (fx.res) Object.entries(fx.res).forEach(([k, n]) => { V.recursos[k] = (V.recursos[k] || 0) + n; });
-  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); V.avisos.push({ico:'<b>🧠</b>', etq:'NUEVO RECUERDO', tit:'Fragmento de memoria ' + fx.frag, txt:'«' + (FRAGMENTOS[fx.frag] || '') + '»', pie:'Queda guardado en Memoria.'}); }
+  if (fx.frag && !save.fragmentos.includes(fx.frag) && !V.frags.includes(fx.frag)) { V.frags.push(fx.frag); save.fragmentos.push(fx.frag); guardar(); /* se guarda al instante: si la app se cierra a mitad del viaje no se pierde */ V.avisos.push({ico:'<b>🧠</b>', etq:'NUEVO RECUERDO', tit:'Fragmento de memoria ' + fx.frag, txt:'«' + (FRAGMENTOS[fx.frag] || '') + '»', pie:'Queda guardado en Memoria.'}); }
   if (fx.flag) { V.flags.add(fx.flag); if (['perdon', 'promesa', 'encerrada', 'curaPaso4'].includes(fx.flag) && !tienePista(fx.flag)) save.pistas = (save.pistas || []).concat(fx.flag); }
   if (fx.flag2) V.flags.add(fx.flag2);
   if (fx.luz && !save.iaNueva) { save.iaNueva = true; guardar(); }
@@ -5246,6 +5246,19 @@ function revivirRecuerdo(n){
 }
 /* El destello ya es la transición: estos recuerdos no llevan portada */
 delete ESCENA_IMG.m_recuerdo; delete ESCENA_TIT.m_recuerdo;
+/* Reparación: en versiones anteriores un recuerdo se marcaba como visto pero su fragmento
+   solo se guardaba al terminar el viaje. Si la app se cerró en medio, el recuerdo nunca volvía.
+   Si falta el fragmento, el recuerdo vuelve a aparecer. */
+(function repararMomentos(){
+  if (typeof save === 'undefined' || !save || !save.momentos) return;
+  const antes = save.momentos.length;
+  save.momentos = save.momentos.filter(k => {
+    if (!MOMENTOS[k]) return true;
+    const fr = new Set(); buscarFrags(MOMENTOS[k].cartas, fr, 0);
+    return [...fr].every(f => save.fragmentos.includes(f));
+  });
+  if (save.momentos.length !== antes) guardar();
+})();
 
 </script>
 </body>
